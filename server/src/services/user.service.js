@@ -3,6 +3,7 @@ import { Incident } from '../models/Incident.js';
 import { User } from '../models/User.js';
 import { conflict, invalidReference, notFound } from '../utils/errors.js';
 import { toSearchRegex } from '../utils/http.js';
+import { logger } from '../utils/logger.js';
 import { presentUser } from '../utils/present.js';
 import { hashPassword } from './auth.service.js';
 
@@ -53,10 +54,26 @@ export async function updateUser(id, changes, actor) {
   }
   const user = await User.findByIdAndUpdate(
     id,
-    { $set: changes },
+    // Without the new session version, old sessions would work again after a reactivation.
+    { $set: changes, ...(changes.isActive === false && { $inc: { sessionVersion: 1 } }) },
     { returnDocument: 'after', runValidators: true },
   ).lean();
   if (!user) throw notFound('Team member');
+  return presentUser(user);
+}
+
+/** Sets a new password for someone else and signs them out everywhere. */
+export async function resetPassword(id, { password }, actor) {
+  if (id === actor.id) {
+    throw conflict('USE_CHANGE_PASSWORD', 'Change your own password from the account menu.');
+  }
+  const user = await User.findByIdAndUpdate(
+    id,
+    { $set: { passwordHash: await hashPassword(password) }, $inc: { sessionVersion: 1 } },
+    { returnDocument: 'after' },
+  ).lean();
+  if (!user) throw notFound('Team member');
+  logger.info('Password reset by an administrator', { userId: id, actorId: actor.id });
   return presentUser(user);
 }
 

@@ -9,6 +9,8 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: Object.values(ROLES), required: true },
     isActive: { type: Boolean, default: true },
+    // Copied into every session token. Raising it ends all of this user's sessions.
+    sessionVersion: { type: Number, default: 0 },
   },
   { timestamps: true },
 );

@@ -14,25 +14,29 @@ export const cookieOptions = Object.freeze({
   path: '/',
 });
 
-export const signSessionToken = (userId) =>
-  jwt.sign({}, env.JWT_SECRET, {
+export const signSessionToken = (userId, sessionVersion = 0) =>
+  jwt.sign({ ver: sessionVersion }, env.JWT_SECRET, {
     subject: String(userId),
     issuer: ISSUER,
     expiresIn: SESSION_SECONDS,
     algorithm: 'HS256',
   });
 
-/** Returns the user id, or null when the token is missing, expired or tampered with. */
+/** Returns the user id and session version, or null when the token is missing, expired or tampered with. */
 export function verifySessionToken(token) {
   if (!token) return null;
   try {
-    return jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'], issuer: ISSUER }).sub ?? null;
+    const { sub, ver = 0 } = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'], issuer: ISSUER });
+    return sub ? { userId: sub, sessionVersion: ver } : null;
   } catch {
     return null;
   }
 }
 
-export const setSessionCookie = (res, userId) =>
-  res.cookie(SESSION_COOKIE, signSessionToken(userId), { ...cookieOptions, maxAge: SESSION_SECONDS * 1000 });
+export const setSessionCookie = (res, userId, sessionVersion) =>
+  res.cookie(SESSION_COOKIE, signSessionToken(userId, sessionVersion), {
+    ...cookieOptions,
+    maxAge: SESSION_SECONDS * 1000,
+  });
 
 export const clearSessionCookie = (res) => res.clearCookie(SESSION_COOKIE, cookieOptions);

@@ -35,14 +35,28 @@ export const loginBody = z.strictObject({
 
 const role = z.enum(Object.values(ROLES));
 
+// bcrypt only reads the first 72 bytes, so longer passwords would be silently truncated.
+const newPassword = z
+  .string({ error: 'Password is required.' })
+  .min(10, 'Password must be at least 10 characters.')
+  .refine((value) => Buffer.byteLength(value) <= 72, 'Password must be 72 bytes or fewer.');
+
+export const changePasswordBody = z
+  .strictObject({
+    currentPassword: z.string({ error: 'Password is required.' }).min(1, 'Password is required.').max(200),
+    newPassword,
+  })
+  .refine((body) => body.currentPassword !== body.newPassword, {
+    path: ['newPassword'],
+    message: 'Choose a password that is different from the current one.',
+  });
+
+export const resetPasswordBody = z.strictObject({ password: newPassword });
+
 export const createUserBody = z.strictObject({
   name: requiredText('Name', 80, 2),
   email,
-  // bcrypt only reads the first 72 bytes, so longer passwords would be silently truncated.
-  password: z
-    .string({ error: 'Password is required.' })
-    .min(10, 'Password must be at least 10 characters.')
-    .refine((value) => Buffer.byteLength(value) <= 72, 'Password must be 72 bytes or fewer.'),
+  password: newPassword,
   role,
 });
 

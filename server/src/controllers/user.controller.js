@@ -12,3 +12,6 @@ export const create = async (req, res) =>
 
 export const update = async (req, res) =>
   sendData(res, await userService.updateUser(req.valid.params.id, req.valid.body, req.user));
+
+export const resetPassword = async (req, res) =>
+  sendData(res, await userService.resetPassword(req.valid.params.id, req.valid.body, req.user));

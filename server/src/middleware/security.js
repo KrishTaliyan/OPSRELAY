@@ -21,8 +21,8 @@ export const corsPolicy = env.ALLOWED_ORIGINS.length
   ? cors({ origin: env.ALLOWED_ORIGINS, credentials: true })
   : (_req, _res, next) => next();
 
-/** Counts failed attempts only, so a normal sign-in never uses up the allowance. */
-export const createLoginLimiter = (limit = env.LOGIN_RATE_LIMIT_MAX) =>
+/** Counts failed attempts only, so a correct password never uses up the allowance. */
+export const createPasswordLimiter = (limit = env.LOGIN_RATE_LIMIT_MAX) =>
   rateLimit({
     windowMs: 15 * 60 * 1000,
     limit,
@@ -31,7 +31,7 @@ export const createLoginLimiter = (limit = env.LOGIN_RATE_LIMIT_MAX) =>
     legacyHeaders: false,
     handler: (_req, _res, next) =>
       next(
-        new AppError(429, 'TOO_MANY_ATTEMPTS', 'Too many failed sign-in attempts. Try again in 15 minutes.'),
+        new AppError(429, 'TOO_MANY_ATTEMPTS', 'Too many failed attempts. Try again in 15 minutes.'),
       ),
   });
 

@@ -4,17 +4,18 @@ import { forbidden, unauthorized } from '../utils/errors.js';
 
 /**
  * Identifies the user from the session cookie. The account is re-read on every request, so
- * deactivation and role changes apply immediately instead of when the token expires.
+ * deactivation, role changes and password changes apply immediately instead of when the token expires.
  */
 export async function authenticate(req, _res, next) {
-  const userId = verifySessionToken(req.cookies?.[SESSION_COOKIE]);
-  if (!userId) throw unauthorized();
+  const session = verifySessionToken(req.cookies?.[SESSION_COOKIE]);
+  if (!session) throw unauthorized();
 
-  const user = await User.findById(userId).lean();
+  const user = await User.findById(session.userId).lean();
   if (!user) throw unauthorized();
   if (!user.isActive) {
     throw unauthorized('This account has been deactivated.', 'ACCOUNT_INACTIVE');
   }
+  if (session.sessionVersion !== (user.sessionVersion ?? 0)) throw unauthorized();
 
   req.user = { id: String(user._id), name: user.name, email: user.email, role: user.role };
   next();
