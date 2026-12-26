@@ -6,6 +6,7 @@ import { Incident } from '../models/Incident.js';
 import { IncidentActivity } from '../models/IncidentActivity.js';
 import { IncidentComment } from '../models/IncidentComment.js';
 import { Postmortem } from '../models/Postmortem.js';
+import { checkContinuity } from '../services/handoff.continuity.js';
 import { plural } from '../utils/http.js';
 import { createSlaSnapshot } from '../utils/sla.js';
 
@@ -239,6 +240,15 @@ export async function seedHandoff(handoff, { now, userIds, incidentSource, userN
     notes: handoff.notes,
     status: acknowledgedAt ? 'ACKNOWLEDGED' : 'PUBLISHED',
     incidentSnapshots,
+    continuity: checkContinuity({
+      hasSummary: Boolean(handoff.summary),
+      selected: incidentSnapshots.map((snapshot) => ({
+        incident: { ...snapshot, _id: snapshot.incidentId, assigneeId: snapshot.assigneeName },
+        hasContext: Boolean(snapshot.investigationContext),
+        hasNextAction: Boolean(snapshot.nextAction),
+      })),
+      leftBehind: [],
+    }),
     actionItems,
     acknowledgementNote: handoff.acknowledgementNote ?? '',
     publishedAt,

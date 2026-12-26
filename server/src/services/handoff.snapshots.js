@@ -2,7 +2,8 @@ import { Incident } from '../models/Incident.js';
 import { IncidentComment } from '../models/IncidentComment.js';
 import { conflict, invalidReference } from '../utils/errors.js';
 
-async function findLatestNotes(incidentIds) {
+/** The newest investigation note of each incident, by incident id. */
+export async function findLatestNotes(incidentIds) {
   const notes = await IncidentComment.aggregate([
     { $match: { incidentId: { $in: incidentIds }, type: 'INVESTIGATION' } },
     { $sort: { createdAt: -1, _id: -1 } },

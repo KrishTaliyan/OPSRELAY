@@ -1,3 +1,4 @@
+import * as continuityService from '../services/handoff.continuity.js';
 import * as handoffService from '../services/handoff.service.js';
 import { sendData } from '../utils/http.js';
 
@@ -6,6 +7,12 @@ export const list = async (req, res) =>
 
 export const get = async (req, res) =>
   sendData(res, await handoffService.getHandoff(req.valid.params.id, req.user));
+
+export const suggestIncidents = async (req, res) =>
+  sendData(res, { items: await continuityService.suggestIncidents(req.valid.query) });
+
+export const checkContinuity = async (req, res) =>
+  sendData(res, await continuityService.assessContinuity(req.valid.body));
 
 export const create = async (req, res) =>
   sendData(res, await handoffService.createHandoff(req.valid.body, req.user), 201);

@@ -46,6 +46,21 @@ const incidentSnapshotSchema = new mongoose.Schema(
   { _id: false },
 );
 
+/** The continuity check as it was when the handoff was published. */
+const continuitySchema = new mongoose.Schema(
+  {
+    passed: { type: Number, required: true },
+    total: { type: Number, required: true },
+    gaps: [
+      new mongoose.Schema(
+        { code: String, message: String, incidentId: String, incidentNumber: String },
+        { _id: false },
+      ),
+    ],
+  },
+  { _id: false },
+);
+
 const handoffEventSchema = new mongoose.Schema({
   type: { type: String, enum: HANDOFF_EVENT_TYPES, required: true },
   actorId: { type: ObjectId, ref: 'User', required: true },
@@ -68,6 +83,8 @@ const handoffSchema = new mongoose.Schema(
     status: { type: String, enum: Object.values(HANDOFF_STATUS), default: HANDOFF_STATUS.DRAFT },
     incidentSnapshots: { type: [incidentSnapshotSchema], default: [] },
     actionItems: { type: [actionItemSchema], default: [] },
+    // Null for drafts, which are checked live, and for handoffs published before the check existed.
+    continuity: { type: continuitySchema, default: null },
     acknowledgementNote: text(1000),
     publishedAt: { type: Date, default: null },
     publishedById: { type: ObjectId, ref: 'User', default: null },

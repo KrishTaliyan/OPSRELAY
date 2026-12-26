@@ -6,6 +6,7 @@ import { mergeActionItems } from '../utils/actionItems.js';
 import { badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
 import { paginate, plural, toSearchRegex } from '../utils/http.js';
 import { presentActionItem, presentPerson, refId } from '../utils/present.js';
+import { assessHandoff } from './handoff.continuity.js';
 import {
   canAcknowledge,
   canComplete,
@@ -112,6 +113,10 @@ export async function getHandoff(id, user) {
     .populate('assigneeId', 'name')
     .lean();
   const liveById = new Map(live.map((incident) => [String(incident._id), incident]));
+  const continuity =
+    handoff.status === DRAFT
+      ? await assessHandoff(handoff, refId(handoff.outgoingEngineerId))
+      : (handoff.continuity ?? null);
 
   return {
     ...presentHandoffSummary(handoff),
@@ -136,6 +141,7 @@ export async function getHandoff(id, user) {
           : null,
       };
     }),
+    continuity,
     actionItems: handoff.actionItems.map(presentActionItem),
     acknowledgementNote: handoff.acknowledgementNote,
     completionReason: handoff.completionReason,
@@ -309,10 +315,12 @@ export async function publishHandoff(id, actor) {
     investigationContext: snapshot.investigationContext || snapshot.latestNote?.content || '',
   }));
 
+  const continuity = await assessHandoff({ ...draft, incidentSnapshots });
+
   await applyIfUnchanged(
     { _id: id, status: DRAFT, updatedAt: draft.updatedAt },
     {
-      $set: { status: PUBLISHED, incidentSnapshots, publishedAt: now, publishedById: actor.id },
+      $set: { status: PUBLISHED, incidentSnapshots, continuity, publishedAt: now, publishedById: actor.id },
       $push: {
         events: event('PUBLISHED', actor, `Published with ${plural(incidentSnapshots.length, 'incident snapshot')}`, now),
       },

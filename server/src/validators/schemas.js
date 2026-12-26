@@ -182,6 +182,17 @@ export const createHandoffBody = z.strictObject({
 
 export const updateHandoffBody = atLeastOneField(z.strictObject(handoffFields).partial());
 
+export const suggestIncidentsQuery = z.object({ outgoingEngineerId: objectId });
+
+/** Whether something was written, not what, so unpublished text never leaves the form. */
+export const checkContinuityBody = z.strictObject({
+  outgoingEngineerId: objectId,
+  hasSummary: z.boolean(),
+  incidents: z
+    .array(z.strictObject({ incidentId: objectId, hasContext: z.boolean(), hasNextAction: z.boolean() }))
+    .max(50),
+});
+
 export const acknowledgeHandoffBody = z.strictObject({
   note: optionalText('Confirmation note', 1000).default(''),
 });
