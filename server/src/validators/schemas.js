@@ -195,6 +195,8 @@ export const checkContinuityBody = z.strictObject({
 
 export const acknowledgeHandoffBody = z.strictObject({
   note: optionalText('Confirmation note', 1000).default(''),
+  /** Also assigns the unresolved incidents to the incoming engineer. */
+  takeOver: z.boolean().default(false),
 });
 
 export const completeHandoffBody = z.strictObject({

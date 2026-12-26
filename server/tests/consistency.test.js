@@ -1,10 +1,11 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { disconnectDatabase, supportsTransactions } from '../src/config/database.js';
+import { Handoff } from '../src/models/Handoff.js';
 import { Incident } from '../src/models/Incident.js';
 import { IncidentActivity } from '../src/models/IncidentActivity.js';
 import { IncidentComment } from '../src/models/IncidentComment.js';
-import { as, createWorld, incidentBody, reportIncident, useDatabase } from './support/harness.js';
+import { as, createWorld, handoffBody, incidentBody, reportIncident, useDatabase } from './support/harness.js';
 
 /**
  * An incident change and its audit entry must succeed or fail together. The same checks run
@@ -35,6 +36,21 @@ function sharedChecks() {
     await as(engineer).post(`/incidents/${id}/comments`, { content: 'Should not stick' });
     expect(await Incident.findById(id).lean()).toEqual(before);
     expect(await IncidentComment.countDocuments()).toBe(0);
+  });
+
+  it('neither accepts a handoff nor moves its incidents when the takeover fails', async () => {
+    const { engineer, incoming, service } = await createWorld();
+    const incident = await reportIncident(engineer, service, { assigneeId: engineer.id });
+    const { id } = (await as(engineer).post('/handoffs', handoffBody(incoming, [incident]))).body.data;
+    await as(engineer).post(`/handoffs/${id}/publish`);
+    const before = [await Handoff.findById(id).lean(), await Incident.findById(incident.id).lean()];
+
+    breakAuditTrail();
+    expect((await as(incoming).post(`/handoffs/${id}/acknowledge`, { takeOver: true })).status).toBe(500);
+    expect([await Handoff.findById(id).lean(), await Incident.findById(incident.id).lean()]).toEqual(before);
+
+    vi.restoreAllMocks();
+    expect((await as(incoming).post(`/handoffs/${id}/acknowledge`, { takeOver: true })).status).toBe(200);
   });
 }
 

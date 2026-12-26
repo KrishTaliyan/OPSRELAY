@@ -1,7 +1,10 @@
 import mongoose from 'mongoose';
+import { runUnitOfWork } from '../config/database.js';
 import { ACTION_STATUS, HANDOFF_STATUS, ROLES } from '../config/constants.js';
 import { Handoff } from '../models/Handoff.js';
 import { Incident } from '../models/Incident.js';
+import { IncidentActivity } from '../models/IncidentActivity.js';
+import { User } from '../models/User.js';
 import { mergeActionItems } from '../utils/actionItems.js';
 import { badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
 import { paginate, plural, toSearchRegex } from '../utils/http.js';
@@ -109,7 +112,7 @@ export async function getHandoff(id, user) {
   // The snapshot stays as it was. Live values are returned next to it so readers can see what
   // has changed since the handoff.
   const live = await Incident.find({ _id: { $in: handoff.incidentSnapshots.map((s) => s.incidentId) } })
-    .select('severity status assigneeId updatedAt')
+    .select('incidentNumber severity status assigneeId updatedAt')
     .populate('assigneeId', 'name')
     .lean();
   const liveById = new Map(live.map((incident) => [String(incident._id), incident]));
@@ -142,6 +145,14 @@ export async function getHandoff(id, user) {
       };
     }),
     continuity,
+    /** Incidents that would move to the incoming engineer if they take over while acknowledging. */
+    takeoverIncidents:
+      handoff.status === PUBLISHED
+        ? handoff.incidentSnapshots
+            .map((snapshot) => liveById.get(String(snapshot.incidentId)))
+            .filter((incident) => incident && canTakeOver(incident, refId(handoff.outgoingEngineerId)))
+            .map((incident) => ({ id: refId(incident), incidentNumber: incident.incidentNumber }))
+        : [],
     actionItems: handoff.actionItems.map(presentActionItem),
     acknowledgementNote: handoff.acknowledgementNote,
     completionReason: handoff.completionReason,
@@ -195,6 +206,10 @@ function resolveOutgoingEngineer(requestedId, fallbackId, actor) {
   return outgoingId;
 }
 
+/** Work that somebody else has picked up in the meantime stays with them. */
+const canTakeOver = (incident, outgoingId) =>
+  incident.status !== 'RESOLVED' && (!incident.assigneeId || refId(incident.assigneeId) === outgoingId);
+
 /** Loads a handoff the user may see, or responds as if it does not exist. */
 async function loadVisible(id, actor) {
   const handoff = await Handoff.findOne({ $and: [{ _id: id }, handoffVisibilityFilter(actor)] }).lean();
@@ -217,8 +232,8 @@ async function loadManageableDraft(id, actor) {
  * Applies a change only while the handoff still matches `guard`. State and history are written
  * in one atomic document update, so two simultaneous requests cannot both succeed.
  */
-async function applyIfUnchanged(guard, update, message) {
-  const result = await Handoff.updateOne(guard, update, { runValidators: true });
+async function applyIfUnchanged(guard, update, message, session = null) {
+  const result = await Handoff.updateOne(guard, update, { runValidators: true, session });
   if (result.matchedCount === 0) throw conflict('EDIT_CONFLICT', message);
 }
 
@@ -330,7 +345,47 @@ export async function publishHandoff(id, actor) {
   return getHandoff(id, actor);
 }
 
-export async function acknowledgeHandoff(id, { note }, actor) {
+/**
+ * Assigns the handoff's incidents to the incoming engineer and returns their audit entries.
+ * Each update repeats the rule in its filter, so an incident that was resolved or claimed a moment
+ * ago is skipped rather than taken away.
+ */
+async function takeOverIncidents(handoff, actor, { session, onRollback }) {
+  const { outgoingEngineerId, incomingEngineerId } = handoff;
+  const people = await User.find({ _id: { $in: [outgoingEngineerId, incomingEngineerId] } })
+    .select('name')
+    .lean();
+  const nameOf = (id) => people.find((person) => refId(person) === refId(id))?.name ?? 'Unassigned';
+
+  const activities = [];
+  // One at a time, because a MongoDB transaction does not support parallel operations.
+  for (const { incidentId } of handoff.incidentSnapshots) {
+    const before = await Incident.findOneAndUpdate(
+      { _id: incidentId, status: { $ne: 'RESOLVED' }, assigneeId: { $in: [outgoingEngineerId, null] } },
+      { $set: { assigneeId: incomingEngineerId } },
+      { returnDocument: 'before', session },
+    ).lean();
+    if (!before) continue;
+    onRollback(() =>
+      Incident.updateOne(
+        { _id: incidentId },
+        { $set: { assigneeId: before.assigneeId, updatedAt: before.updatedAt } },
+        { timestamps: false },
+      ),
+    );
+    const [from, to] = [nameOf(before.assigneeId), nameOf(incomingEngineerId)];
+    activities.push({
+      incidentId,
+      actorId: actor.id,
+      type: 'ASSIGNEE_CHANGED',
+      message: `Assigned to ${to} (was ${from}) by accepting the handoff “${handoff.title}”`,
+      metadata: { from, to, handoffId: refId(handoff) },
+    });
+  }
+  return activities;
+}
+
+export async function acknowledgeHandoff(id, { note, takeOver }, actor) {
   const handoff = await loadVisible(id, actor);
   if (!canAcknowledge(handoff, actor)) {
     throw forbidden('Only the incoming engineer or an administrator can acknowledge this handoff.');
@@ -340,23 +395,43 @@ export async function acknowledgeHandoff(id, { note }, actor) {
       ? conflict('INVALID_TRANSITION', 'This handoff has not been published yet.')
       : conflict('ALREADY_ACKNOWLEDGED', 'This handoff has already been acknowledged.');
   }
+  if (takeOver) {
+    await assertActiveOperators([handoff.incomingEngineerId], 'takeOver', 'The incoming engineer');
+  }
 
-  const now = new Date();
-  await applyIfUnchanged(
-    { _id: id, status: PUBLISHED },
-    {
-      $set: {
-        status: ACKNOWLEDGED,
-        acknowledgedAt: now,
-        acknowledgedById: actor.id,
-        acknowledgementNote: note,
+  await runUnitOfWork(async (unit) => {
+    const now = new Date();
+    const activities = takeOver ? await takeOverIncidents(handoff, actor, unit) : [];
+    const taken = activities.length ? ` and took over ${plural(activities.length, 'incident')}` : '';
+
+    await applyIfUnchanged(
+      { _id: id, status: PUBLISHED },
+      {
+        $set: {
+          status: ACKNOWLEDGED,
+          acknowledgedAt: now,
+          acknowledgedById: actor.id,
+          acknowledgementNote: note,
+        },
+        $push: {
+          events: event('ACKNOWLEDGED', actor, `Accepted responsibility${taken}${note ? `: ${note}` : ''}`, now),
+        },
       },
-      $push: {
-        events: event('ACKNOWLEDGED', actor, `Accepted responsibility${note ? `: ${note}` : ''}`, now),
-      },
-    },
-    'This handoff has already been acknowledged.',
-  );
+      'This handoff has already been acknowledged.',
+      unit.session,
+    );
+    if (activities.length === 0) return;
+
+    const { status, acknowledgedAt, acknowledgedById, acknowledgementNote, events, updatedAt } = handoff;
+    unit.onRollback(() =>
+      Handoff.updateOne(
+        { _id: id },
+        { $set: { status, acknowledgedAt, acknowledgedById, acknowledgementNote, events, updatedAt } },
+        { timestamps: false },
+      ),
+    );
+    await IncidentActivity.insertMany(activities, { session: unit.session ?? undefined });
+  });
   return getHandoff(id, actor);
 }
 

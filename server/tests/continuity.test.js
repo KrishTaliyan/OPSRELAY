@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Handoff } from '../src/models/Handoff.js';
-import { MISSING_ID, advanceTo, as, createWorld, handoffBody, reportIncident, useDatabase } from './support/harness.js';
+import { Incident } from '../src/models/Incident.js';
+import { MISSING_ID, advanceTo, as, createUser, createWorld, handoffBody, reportIncident, useDatabase } from './support/harness.js';
 
 useDatabase();
 
@@ -87,5 +88,65 @@ describe('continuity check', () => {
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ id: incident.id, latestNote: { content: 'Found it' } });
     expect((await get(world.viewer)).status).toBe(403);
+  });
+});
+
+describe('taking over incidents', () => {
+  const accept = (user, id, body = { takeOver: true }) => as(user).post(`/handoffs/${id}/acknowledge`, body);
+  const assigneeOf = async ({ id }) => String((await Incident.findById(id).lean()).assigneeId);
+
+  it('moves open incidents to the incoming engineer and records it', async () => {
+    const owned = await mine();
+    const unassigned = await reportIncident(world.engineer, world.service);
+    const handoff = await publish([unassigned, owned]);
+    expect(handoff.takeoverIncidents.map((item) => item.id)).toEqual([unassigned.id, owned.id]);
+
+    const { data } = (await accept(world.incoming, handoff.id, { takeOver: true, note: 'On it' })).body;
+    expect(data.events[0].description).toBe('Accepted responsibility and took over 2 incidents: On it');
+    expect(data.takeoverIncidents).toEqual([]);
+    expect(await assigneeOf(owned)).toBe(world.incoming.id);
+    expect(await assigneeOf(unassigned)).toBe(world.incoming.id);
+    const [entry] = (await as(world.viewer).get(`/incidents/${owned.id}/activities`)).body.data.items;
+    expect(entry).toMatchObject({ type: 'ASSIGNEE_CHANGED', actor: { id: world.incoming.id } });
+    expect(entry.message).toContain('Assigned to Incoming Engineer (was Outgoing Engineer)');
+    // The snapshot still says who had it at the time.
+    expect(data.incidentSnapshots.map((item) => item.assigneeName)).toEqual([null, 'Outgoing Engineer']);
+  });
+
+  it('leaves resolved incidents and other people’s work alone', async () => {
+    const [resolved, claimed, open] = [await mine(), await mine(), await mine()];
+    const handoff = await publish([resolved, claimed, open]);
+    await advanceTo(world.engineer, resolved.id, 'RESOLVED');
+    const other = await createUser();
+    await as(other).patch(`/incidents/${claimed.id}`, { assigneeId: other.id });
+
+    const { data } = (await accept(world.incoming, handoff.id)).body;
+    expect(data.events[0].description).toBe('Accepted responsibility and took over 1 incident');
+    expect(await assigneeOf(resolved)).toBe(world.engineer.id);
+    expect(await assigneeOf(claimed)).toBe(other.id);
+    expect(await assigneeOf(open)).toBe(world.incoming.id);
+  });
+
+  it('changes no incident unless asked to', async () => {
+    const incident = await mine();
+    const { id } = await publish([incident]);
+    expect((await accept(world.incoming, id, {})).status).toBe(200);
+    expect(await assigneeOf(incident)).toBe(world.engineer.id);
+  });
+
+  it('assigns to the incoming engineer when an administrator accepts for them', async () => {
+    const incident = await mine();
+    const { id } = await publish([incident]);
+    expect((await accept(world.admin, id)).status).toBe(200);
+    expect(await assigneeOf(incident)).toBe(world.incoming.id);
+  });
+
+  it('happens exactly once with simultaneous requests', async () => {
+    const incident = await mine();
+    const { id } = await publish([incident]);
+    const responses = await Promise.all([accept(world.incoming, id), accept(world.incoming, id), accept(world.admin, id)]);
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409, 409]);
+    const { items } = (await as(world.viewer).get(`/incidents/${incident.id}/activities`)).body.data;
+    expect(items.filter((item) => item.type === 'ASSIGNEE_CHANGED')).toHaveLength(1);
   });
 });
