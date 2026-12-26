@@ -1,0 +1,75 @@
+import { OPERATOR_ROLES, ROLES } from '../config/constants.js';
+import { Incident } from '../models/Incident.js';
+import { User } from '../models/User.js';
+import { conflict, invalidReference, notFound } from '../utils/errors.js';
+import { toSearchRegex } from '../utils/http.js';
+import { presentUser } from '../utils/present.js';
+import { hashPassword } from './auth.service.js';
+
+async function countActiveIncidents(userIds) {
+  const rows = await Incident.aggregate([
+    { $match: { assigneeId: { $in: userIds }, status: { $ne: 'RESOLVED' } } },
+    { $group: { _id: '$assigneeId', count: { $sum: 1 } } },
+  ]);
+  return new Map(rows.map((row) => [String(row._id), row.count]));
+}
+
+function presentMember(user, activeIncidents, viewer) {
+  const member = { ...presentUser(user), activeIncidentCount: activeIncidents.get(String(user._id)) ?? 0 };
+  // Viewers may see who is on the team, but not contact details.
+  if (viewer.role === ROLES.VIEWER) delete member.email;
+  return member;
+}
+
+export async function listUsers({ role, isActive, search }, viewer) {
+  const filter = {};
+  if (role) filter.role = role;
+  if (isActive !== undefined) filter.isActive = isActive;
+  if (search) {
+    const pattern = toSearchRegex(search);
+    filter.$or = [{ name: pattern }, ...(viewer.role === ROLES.VIEWER ? [] : [{ email: pattern }])];
+  }
+  const users = await User.find(filter).sort({ isActive: -1, name: 1 }).lean();
+  const counts = await countActiveIncidents(users.map((user) => user._id));
+  return users.map((user) => presentMember(user, counts, viewer));
+}
+
+export async function getUser(id, viewer) {
+  const user = await User.findById(id).lean();
+  if (!user) throw notFound('Team member');
+  return presentMember(user, await countActiveIncidents([user._id]), viewer);
+}
+
+export async function createUser({ name, email, password, role }) {
+  const user = await User.create({ name, email, role, passwordHash: await hashPassword(password) });
+  return presentUser(user);
+}
+
+export async function updateUser(id, changes, actor) {
+  // Administrators cannot demote or deactivate themselves. The person making a change is always
+  // an active administrator, so this also prevents removing the last one.
+  if (id === actor.id && (changes.isActive === false || (changes.role && changes.role !== actor.role))) {
+    throw conflict('SELF_LOCKOUT', 'You cannot change your own role or deactivate your own account.');
+  }
+  const user = await User.findByIdAndUpdate(
+    id,
+    { $set: changes },
+    { returnDocument: 'after', runValidators: true },
+  ).lean();
+  if (!user) throw notFound('Team member');
+  return presentUser(user);
+}
+
+/** Ensures every id is an active engineer or administrator. `path` names the form field at fault. */
+export async function assertActiveOperators(ids, path, label) {
+  const unique = [...new Set(ids.map(String))];
+  if (unique.length === 0) return;
+  const found = await User.countDocuments({
+    _id: { $in: unique },
+    isActive: true,
+    role: { $in: OPERATOR_ROLES },
+  });
+  if (found !== unique.length) {
+    throw invalidReference(path, `${label} must be an active engineer or administrator.`);
+  }
+}
