@@ -1,0 +1,22 @@
+# Render Blueprint: one web service that serves both the API and the built React app.
+# MongoDB is not included. Create a MongoDB Atlas cluster and paste its URI when Render asks.
+services:
+  - type: web
+    name: opsrelay
+    runtime: node
+    plan: free
+    # NODE_ENV=production makes npm skip devDependencies, but Vite is needed to build the client.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.17.0
+      - key: TRUST_PROXY_HOPS
+        value: 1
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
