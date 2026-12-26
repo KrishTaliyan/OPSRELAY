@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { AcknowledgePage } from '../src/features/handoffs/AcknowledgePage.jsx';
 import { CreateHandoffPage } from '../src/features/handoffs/HandoffFormPages.jsx';
+import { handoffToText } from '../src/features/handoffs/handoffText.js';
 import { HandoffPage } from '../src/features/handoffs/HandoffPage.jsx';
 import { IncomingHandoffsPage } from '../src/features/handoffs/IncomingHandoffsPage.jsx';
 import { daniel, maya, mockApi, page, renderRoutes, viewer } from './support/render.jsx';
@@ -245,6 +246,22 @@ describe('acknowledgement', () => {
     mockApi({ 'GET /handoffs/h-1': { ...published, permissions: noPermissions } });
     const { router } = renderRoutes(routes, { path: '/handoffs/h-1/acknowledge', user: maya });
     await waitFor(() => expect(router.state.location.pathname).toBe('/handoffs/h-1'));
+  });
+});
+
+describe('copying as text', () => {
+  it('writes what the next engineer needs and leaves out empty sections', () => {
+    const text = handoffToText(
+      { ...published, incidentSnapshots: [snapshot(1, 'Checkout is failing', { investigationContext: 'Line one.\nLine two.' })] },
+      'https://ops.test/handoffs/h-1',
+    );
+    expect(text).toContain('Maya Chen to Daniel Okafor');
+    expect(text).toContain('• OPS-2026-0001 Checkout is failing');
+    expect(text).toContain('So far: Line one. Line two.');
+    expect(text).toContain('Do next: Restart them.');
+    expect(text).toContain('• Restart workers (Daniel Okafor, pending)');
+    expect(text).not.toContain('Blockers');
+    expect(text.endsWith('https://ops.test/handoffs/h-1')).toBe(true);
   });
 });
 

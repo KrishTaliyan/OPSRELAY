@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { CircleCheckBig, ClipboardCheck, Pencil, Send, Trash2 } from 'lucide-react';
+import { CircleCheckBig, ClipboardCheck, ClipboardCopy, Pencil, Send, Trash2 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
 import { HandoffStatusBadge } from '../../components/common/Badges.jsx';
 import { Timeline } from '../../components/common/Timeline.jsx';
 import { EmptyState, FormAlert, QueryState } from '../../components/feedback/States.jsx';
+import { useToast } from '../../components/feedback/Toast.jsx';
 import { TextAreaField } from '../../components/forms/Fields.jsx';
 import { PageHeader } from '../../components/layout/PageHeader.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -17,6 +18,7 @@ import { ContinuityPanel } from './Continuity.jsx';
 import { HandoffLifecycle } from './HandoffLifecycle.jsx';
 import { HandoffRoute } from './HandoffRoute.jsx';
 import { ShiftBriefing } from './HandoffSections.jsx';
+import { handoffToText } from './handoffText.js';
 import { SnapshotCard } from './SnapshotCard.jsx';
 
 export function HandoffPage() {
@@ -76,12 +78,22 @@ function CompleteDialog({ handoff, onClose }) {
 
 function HandoffDetails({ handoff }) {
   const navigate = useNavigate();
+  const toast = useToast();
   const [dialog, setDialog] = useState(null);
   const closeDialog = () => setDialog(null);
   const publish = usePublishHandoff({ onSuccess: closeDialog, onError: closeDialog });
   const remove = useDeleteHandoff({ onSuccess: () => navigate('/handoffs', { replace: true }) });
   const { permissions, status, incidentSnapshots } = handoff;
   const isDraft = status === 'DRAFT';
+
+  const copyAsText = async () => {
+    try {
+      await navigator.clipboard.writeText(handoffToText(handoff, window.location.href));
+      toast.success('Copied. Paste it into a chat or email.');
+    } catch {
+      toast.error('Your browser did not allow copying.');
+    }
+  };
 
   return (
     <>
@@ -91,6 +103,11 @@ function HandoffDetails({ handoff }) {
         meta={<HandoffStatusBadge value={status} />}
         actions={
           <>
+            {!isDraft && (
+              <Button icon={ClipboardCopy} onClick={copyAsText}>
+                Copy as text
+              </Button>
+            )}
             {permissions.canEdit && (
               <>
                 <Button variant="ghost" icon={Trash2} onClick={() => setDialog('delete')}>
