@@ -1,38 +1,16 @@
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { lazy, Suspense } from 'react';
 import { Link } from 'react-router';
 import { Panel } from '../../components/ui/Panel.jsx';
 import { INCIDENT_STATUS, SEVERITY } from '../../lib/options.js';
 import { plural } from '../../utils/format.js';
+import { formatDay, SERIES } from './trend.js';
 
-const SERIES = [
-  { key: 'created', label: 'Reported', color: 'var(--color-series-created)' },
-  { key: 'resolved', label: 'Resolved', color: 'var(--color-series-resolved)' },
-];
-
-const shortDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-// Dates are calendar days (YYYY-MM-DD), so they are formatted without a time zone shift.
-const formatDay = (date) => shortDate.format(new Date(`${date}T00:00:00Z`));
-
-function TrendTooltip({ active, payload, label }) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="rounded-md border border-line-strong bg-raised px-3 py-2 shadow-lg shadow-black/40">
-      <p className="mb-1 font-medium text-ink">{formatDay(label)}</p>
-      {SERIES.map(({ key, label: name, color }) => (
-        <p key={key} className="flex items-center gap-2 text-[13px]">
-          <span className="size-2 rounded-sm" style={{ background: color }} aria-hidden />
-          {name}
-          <span className="ml-auto pl-4 font-medium text-ink">{payload[0].payload[key]}</span>
-        </p>
-      ))}
-    </div>
-  );
-}
+// The chart library is by far the largest dependency, so the rest of the page does not wait for it.
+const TrendBars = lazy(() => import('./TrendBars.jsx'));
 
 export function TrendChart({ data, days, onDaysChange }) {
   const total = (key) => data.reduce((sum, day) => sum + day[key], 0);
   const summary = `${plural(total('created'), 'incident')} reported and ${total('resolved')} resolved in the last ${days} days`;
-  const axis = { stroke: 'none', tick: { fill: 'var(--color-muted)', fontSize: 12 } };
 
   return (
     <Panel
@@ -63,17 +41,9 @@ export function TrendChart({ data, days, onDaysChange }) {
         ))}
       </ul>
       <div role="img" aria-label={summary} className="h-52">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: -28 }} barGap={2} maxBarSize={18}>
-            <CartesianGrid vertical={false} stroke="var(--color-line)" />
-            <XAxis dataKey="date" tickFormatter={formatDay} minTickGap={20} tickMargin={8} {...axis} />
-            <YAxis allowDecimals={false} {...axis} />
-            <Tooltip content={<TrendTooltip />} cursor={{ fill: 'var(--color-raised)', opacity: 0.6 }} />
-            {SERIES.map(({ key, color }) => (
-              <Bar key={key} dataKey={key} fill={color} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-            ))}
-          </BarChart>
-        </ResponsiveContainer>
+        <Suspense fallback={<div className="h-full animate-pulse rounded bg-raised" />}>
+          <TrendBars data={data} />
+        </Suspense>
       </div>
       <details className="mt-3 text-[13px] text-muted">
         <summary className="w-fit hover:text-ink">Show as table</summary>
