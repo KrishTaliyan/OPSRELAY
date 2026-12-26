@@ -53,6 +53,11 @@ describe('the built client', () => {
     expect(response.headers['cache-control']).toContain('immutable');
   });
 
+  it('compresses text responses', async () => {
+    const response = await request(app).get('/assets/index-abc.js').set('Accept-Encoding', 'gzip');
+    expect(response.headers['content-encoding']).toBe('gzip');
+  });
+
   it('answers 404 for an asset from an older build, not the app shell', async () => {
     const response = await request(app).get('/assets/index-old.js');
     expect(response.status).toBe(404);

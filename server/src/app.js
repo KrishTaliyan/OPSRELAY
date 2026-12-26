@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
@@ -31,6 +32,7 @@ export function createApp({ clientDirectory = CLIENT_DIST } = {}) {
 
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.use(helmet());
+  app.use(compression());
   if (env.NODE_ENV !== 'test') app.use(morgan(env.isProduction ? 'combined' : 'dev'));
 
   app.use(
