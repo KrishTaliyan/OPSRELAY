@@ -41,5 +41,6 @@ incidentSchema.index({ environment: 1 });
 incidentSchema.index({ createdAt: -1 });
 incidentSchema.index({ updatedAt: -1 });
 incidentSchema.index({ resolvedAt: -1 });
+incidentSchema.index({ status: 1, resolvedAt: -1 });
 
 export const Incident = mongoose.model('Incident', incidentSchema);

@@ -1,4 +1,5 @@
 import * as incidentService from '../services/incident.service.js';
+import { listSimilarIncidents } from '../services/similar.service.js';
 import { sendData } from '../utils/http.js';
 
 export const list = async (req, res) =>
@@ -15,6 +16,9 @@ export const update = async (req, res) =>
 
 export const changeStatus = async (req, res) =>
   sendData(res, await incidentService.changeIncidentStatus(req.valid.params.id, req.valid.body, req.user));
+
+export const listSimilar = async (req, res) =>
+  sendData(res, { items: await listSimilarIncidents(req.valid.params.id) });
 
 export const listComments = async (req, res) =>
   sendData(res, await incidentService.listComments(req.valid.params.id, req.valid.query));

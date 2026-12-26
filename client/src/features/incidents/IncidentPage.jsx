@@ -18,6 +18,7 @@ import { RelatedHandoffs, RelatedPostmortem, RelatedRunbooks } from './IncidentR
 import { IncidentTimeline } from './IncidentTimeline.jsx';
 import { AdvanceStatusDialog, CorrectStatusDialog } from './StatusDialogs.jsx';
 import { Lifecycle } from './Lifecycle.jsx';
+import { SimilarIncidents } from './SimilarIncidents.jsx';
 
 export function IncidentPage() {
   const { id } = useParams();
@@ -101,6 +102,7 @@ function IncidentDetails({ incident }) {
               </ul>
             )}
           </Panel>
+          <SimilarIncidents incidentId={incident.id} />
           <IncidentDiscussion incidentId={incident.id} canComment={permissions.canComment} />
           <IncidentTimeline incidentId={incident.id} />
         </div>

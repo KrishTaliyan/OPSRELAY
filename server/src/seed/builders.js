@@ -63,7 +63,7 @@ export async function seedIncident(incident, { now, userIds, serviceIds }) {
       by: step.by,
       type: { ACKNOWLEDGED: 'ACKNOWLEDGED', RESOLVED: 'RESOLVED' }[step.to] ?? 'STATUS_CHANGED',
       message: `Status changed from ${status} to ${step.to}${step.note ? `: ${step.note}` : ''}`,
-      metadata: { from: status, to: step.to },
+      metadata: { from: status, to: step.to, ...(step.note && { note: step.note }) },
     });
     status = step.to;
   }

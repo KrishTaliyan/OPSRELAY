@@ -29,6 +29,14 @@ export const useIncidentActivities = (id) =>
     queryFn: () => api.get(`/incidents/${id}/activities`, { limit: 100 }),
   });
 
+/** Past incidents rarely change, so this is not refetched while the page stays open. */
+export const useSimilarIncidents = (id) =>
+  useQuery({
+    queryKey: ['incident', id, 'similar'],
+    queryFn: () => api.get(`/incidents/${id}/similar`),
+    staleTime: 5 * 60_000,
+  });
+
 export const useCreateIncident = (options) =>
   useApiMutation((body) => api.post('/incidents', body), {
     success: (incident) => `${incident.incidentNumber} reported.`,

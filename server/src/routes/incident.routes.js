@@ -30,6 +30,7 @@ incidentRoutes.patch(
   controller.changeStatus,
 );
 
+incidentRoutes.get('/:id/similar', validate({ params }), controller.listSimilar);
 incidentRoutes.get('/:id/comments', validate({ params, query: pageQuery }), controller.listComments);
 incidentRoutes.post(
   '/:id/comments',
