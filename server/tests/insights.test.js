@@ -141,3 +141,26 @@ describe('insights', () => {
     expect((await as(null).get('/insights')).status).toBe(401);
   });
 });
+
+describe('search', () => {
+  const search = async (user, q) => (await as(user).get(`/search?q=${encodeURIComponent(q)}`)).body.data;
+
+  it('finds records of every kind', async () => {
+    const { engineer, incoming, service, viewer } = world;
+    const incident = await reportIncident(engineer, service, { title: 'Zebra outage' });
+    const { id } = (await as(engineer).post('/handoffs', handoffBody(incoming, [incident], { title: 'Zebra shift' }))).body.data;
+    expect((await search(viewer, incident.incidentNumber)).incidents[0].id).toBe(incident.id);
+    // A draft is private to the people who may see it anyway.
+    expect((await search(viewer, 'zebra')).handoffs).toEqual([]);
+    expect((await search(engineer, 'zebra')).handoffs[0].id).toBe(id);
+    expect((await search(viewer, service.name)).services[0].id).toBe(service.id);
+    expect((await search(viewer, 'Outgoing')).people[0].id).toBe(engineer.id);
+  });
+
+  it('never reveals email addresses to viewers, and treats the text literally', async () => {
+    expect((await search(world.viewer, world.engineer.email)).people).toEqual([]);
+    expect((await search(world.engineer, world.engineer.email)).people[0]).not.toHaveProperty('email');
+    expect((await search(world.engineer, '.*')).people).toEqual([]);
+    expect((await as(world.viewer).get('/search?q=a')).status).toBe(400);
+  });
+});

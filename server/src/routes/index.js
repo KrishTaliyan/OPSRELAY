@@ -7,7 +7,7 @@ import { authenticate, authorize } from '../middleware/auth.js';
 import { requireDatabase } from '../middleware/security.js';
 import { validate } from '../middleware/validate.js';
 import { idParams } from '../validators/common.js';
-import { insightsQuery, updatePostmortemBody } from '../validators/schemas.js';
+import { insightsQuery, searchQuery, updatePostmortemBody } from '../validators/schemas.js';
 import { createAuthRoutes } from './auth.routes.js';
 import { dashboardRoutes } from './dashboard.routes.js';
 import { handoffRoutes } from './handoff.routes.js';
@@ -27,6 +27,7 @@ export function createApiRouter() {
   router.use(authenticate);
   router.use('/dashboard', dashboardRoutes);
   router.get('/insights', validate({ query: insightsQuery }), insightsController.insights);
+  router.get('/search', validate({ query: searchQuery }), insightsController.search);
   router.use('/incidents', incidentRoutes);
   router.use('/handoffs', handoffRoutes);
   router.use('/services', serviceRoutes);

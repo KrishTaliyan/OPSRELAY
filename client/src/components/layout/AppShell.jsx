@@ -4,6 +4,7 @@ import { Outlet, useLocation } from 'react-router';
 import { useSession } from '../../features/auth/api.js';
 import { useCan } from '../../features/auth/useCan.js';
 import { useIncomingCount } from '../../features/handoffs/api.js';
+import { SearchLauncher } from '../../features/search/SearchLauncher.jsx';
 import { PageLoader } from '../feedback/States.jsx';
 import { Sidebar } from '../navigation/Sidebar.jsx';
 import { UserMenu } from '../navigation/UserMenu.jsx';
@@ -66,9 +67,7 @@ export function AppShell() {
             className="md:hidden"
             onClick={() => drawerRef.current.showModal()}
           />
-          <p className="hidden truncate text-[13px] text-muted lg:block">
-            Every incident has an owner. Every handoff has context.
-          </p>
+          <SearchLauncher />
           <div className="ml-auto flex items-center gap-2">
             {/* The incident list has its own, more prominent button. */}
             {can.operate && !['/incidents', '/incidents/new'].includes(pathname) && (

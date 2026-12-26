@@ -291,7 +291,7 @@ export const createPostmortemBody = z.strictObject({
 
 export const updatePostmortemBody = atLeastOneField(z.strictObject(postmortemFields).partial());
 
-/* ------------------------------------------------------------------ dashboard and insights */
+/* ------------------------------------------------------------------ dashboard, insights and search */
 
 const isTimeZone = (value) => {
   try {
@@ -318,3 +318,5 @@ export const insightsQuery = z.object({
   days: z.enum(['30', '90']).default('30').transform(Number),
   timezone,
 });
+
+export const searchQuery = z.object({ q: z.string().trim().min(2, 'Type at least 2 characters.').max(100) });
