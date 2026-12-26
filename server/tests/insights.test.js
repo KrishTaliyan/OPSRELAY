@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { Handoff } from '../src/models/Handoff.js';
 import { Incident } from '../src/models/Incident.js';
+import { median } from '../src/services/insights.service.js';
 import { compareIncidents, keywords } from '../src/utils/similarity.js';
-import { HOUR, MISSING_ID, advanceTo, as, createWorld, reportIncident, useDatabase } from './support/harness.js';
+import { HOUR, MISSING_ID, advanceTo, as, createWorld, handoffBody, reportIncident, useDatabase } from './support/harness.js';
 
 useDatabase();
 
@@ -70,5 +72,72 @@ describe('similar incidents', () => {
     expect(items[0].reasons).toContain('same service');
     expect(items[1].fix).toEqual({ source: 'INVESTIGATION_NOTE', text: 'Cache was cold.' });
     expect((await as(viewer).get(`/incidents/${MISSING_ID}/similar`)).status).toBe(404);
+  });
+});
+
+describe('insights', () => {
+  const read = async (query = '') => (await as(world.viewer).get(`/insights${query}`)).body.data;
+
+  it('finds the middle value', () => {
+    expect(median([])).toBeNull();
+    expect(median([9, 1, 5])).toBe(5);
+    expect(median([1, 2, 3, 100])).toBe(2.5);
+  });
+
+  it('compares a period with the one before it', async () => {
+    await past(3, 2);
+    await past(4, 4, { met: false });
+    await past(40, 10);
+    const data = await read();
+    expect(data.current).toMatchObject({
+      reported: 2,
+      resolved: 2,
+      medianAcknowledgeMs: HOUR / 2,
+      medianResolveMs: 3 * HOUR,
+      slaMetRatio: 0.5,
+      handoffs: 0,
+      continuityRatio: null,
+    });
+    expect(data.previous).toMatchObject({ reported: 1, medianResolveMs: 10 * HOUR, slaMetRatio: 1 });
+    expect(data.services).toEqual([
+      { id: world.service.id, name: world.service.name, reported: 2, resolved: 2, medianResolveMs: 3 * HOUR, slaMetRatio: 0.5 },
+    ]);
+    expect((await read('?days=90')).current.reported).toBe(3);
+  });
+
+  it('counts reports by weekday and time in the requested time zone', async () => {
+    const incident = await reportIncident(world.engineer, world.service);
+    // The most recent Monday at 20:00 UTC, which is already Tuesday in India.
+    const monday = new Date();
+    monday.setUTCHours(20, 0, 0, 0);
+    do monday.setUTCDate(monday.getUTCDate() - 1);
+    while (monday.getUTCDay() !== 1);
+    await rewrite(incident, { createdAt: monday });
+    expect((await read()).reportedByHour[0]).toEqual([0, 0, 0, 0, 0, 0, 1, 0]);
+    expect((await read('?timezone=Asia/Kolkata')).reportedByHour[1]).toEqual([1, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it('lists incidents that keep being handed over, and leaves out drafts', async () => {
+    const { engineer, incoming } = world;
+    const [stuck, once] = [await reportIncident(engineer, world.service), await reportIncident(engineer, world.service)];
+    const draft = async (incidents) =>
+      (await as(engineer).post('/handoffs', handoffBody(incoming, incidents))).body.data.id;
+    for (const incidents of [[stuck, once], [stuck]]) await as(engineer).post(`/handoffs/${await draft(incidents)}/publish`);
+    await draft([stuck, once]);
+    const [first] = await Handoff.find({ status: 'PUBLISHED' }).lean();
+    await as(incoming).post(`/handoffs/${first._id}/acknowledge`, {});
+
+    const data = await read();
+    expect(data.passedAround).toHaveLength(1);
+    expect(data.passedAround[0]).toMatchObject({ id: stuck.id, handoffs: 2 });
+    expect(data.current.handoffs).toBe(2);
+    expect(data.current.medianAcceptMs).toBeGreaterThanOrEqual(0);
+    // Two and one incidents without an assignee: 6 of 8 and 4 of 5 questions are answered.
+    expect(data.current.continuityRatio).toBeCloseTo((6 + 4) / (8 + 5));
+  });
+
+  it('rejects other periods and needs a session', async () => {
+    expect((await as(world.viewer).get('/insights?days=9999')).status).toBe(400);
+    expect((await as(null).get('/insights')).status).toBe(401);
   });
 });

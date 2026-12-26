@@ -25,6 +25,12 @@
   /* Chart series, checked for contrast and colour-blind separation on the surface colour. */
   --color-series-created: #338ced;
   --color-series-resolved: #0aac23;
+
+  /* How many, from few to many: one hue that gets brighter. */
+  --color-heat-1: #1f4675;
+  --color-heat-2: #2a68b0;
+  --color-heat-3: #4a98ee;
+  --color-heat-4: #a5cdfb;
 }
 
 @layer base {

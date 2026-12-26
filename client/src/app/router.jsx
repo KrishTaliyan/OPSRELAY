@@ -34,6 +34,7 @@ export const routes = [
               },
               { path: 'handoffs', lazy: page(() => import('../features/handoffs/HandoffsPage.jsx'), 'HandoffsPage') },
               { path: 'handoffs/:id', lazy: page(() => import('../features/handoffs/HandoffPage.jsx'), 'HandoffPage') },
+              { path: 'insights', lazy: page(() => import('../features/insights/InsightsPage.jsx'), 'InsightsPage') },
               { path: 'services', lazy: page(() => import('../features/services/ServicesPage.jsx'), 'ServicesPage') },
               { path: 'services/:id', lazy: page(() => import('../features/services/ServicePage.jsx'), 'ServicePage') },
               { path: 'runbooks', lazy: page(() => import('../features/runbooks/RunbooksPage.jsx'), 'RunbooksPage') },

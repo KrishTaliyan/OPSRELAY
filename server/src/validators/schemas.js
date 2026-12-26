@@ -291,7 +291,7 @@ export const createPostmortemBody = z.strictObject({
 
 export const updatePostmortemBody = atLeastOneField(z.strictObject(postmortemFields).partial());
 
-/* ------------------------------------------------------------------ dashboard */
+/* ------------------------------------------------------------------ dashboard and insights */
 
 const isTimeZone = (value) => {
   try {
@@ -302,12 +302,19 @@ const isTimeZone = (value) => {
   }
 };
 
+const timezone = z.string().max(64).refine(isTimeZone, 'Unknown time zone.').default('UTC');
+
 export const dashboardQuery = z.object({
   days: z.enum(['7', '30']).default('7').transform(Number),
   // Lets "incidents per day" follow the viewer's calendar rather than UTC.
-  timezone: z.string().max(64).refine(isTimeZone, 'Unknown time zone.').default('UTC'),
+  timezone,
 });
 
 export const activityQuery = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(12),
+});
+
+export const insightsQuery = z.object({
+  days: z.enum(['30', '90']).default('30').transform(Number),
+  timezone,
 });

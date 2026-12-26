@@ -1,4 +1,14 @@
-import { ArrowRightLeft, BookOpen, LayoutDashboard, PanelLeftClose, PanelLeftOpen, ServerCog, Siren, Users } from 'lucide-react';
+import {
+  ArrowRightLeft,
+  BookOpen,
+  ChartNoAxesColumn,
+  LayoutDashboard,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ServerCog,
+  Siren,
+  Users,
+} from 'lucide-react';
 import { Link, NavLink } from 'react-router';
 import { BrandMark } from '../layout/Brand.jsx';
 
@@ -6,6 +16,7 @@ const LINKS = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/incidents', label: 'Incidents', icon: Siren },
   { to: '/handoffs', label: 'Shift Handoffs', icon: ArrowRightLeft },
+  { to: '/insights', label: 'Insights', icon: ChartNoAxesColumn },
   { to: '/services', label: 'Services', icon: ServerCog },
   { to: '/runbooks', label: 'Runbooks', icon: BookOpen },
   { to: '/team', label: 'Team', icon: Users },
