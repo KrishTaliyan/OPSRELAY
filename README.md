@@ -12,7 +12,9 @@ OpsRelay is an incident continuity platform for cloud operations teams. It track
 
 **Who it is for.** On-call and platform engineers, the operations leads who manage them, and stakeholders who need a read-only view.
 
-**What makes it different: Smart Shift Handoff.** The outgoing engineer selects unresolved incidents and adds context, blockers and next actions. Publishing freezes a server-built snapshot of each incident. The incoming engineer reviews it and formally acknowledges responsibility. The snapshot never changes afterwards, even when the live incidents do.
+**What makes it different: Smart Shift Handoff.** The outgoing engineer selects unresolved incidents and adds context, blockers and next actions. Publishing freezes a server-built snapshot of each incident. The incoming engineer reviews it, formally acknowledges responsibility and takes over the incidents. The snapshot never changes afterwards, even when the live incidents do.
+
+**And it checks itself.** While the handoff is being written, a continuity check asks what the next engineer would ask: what was found, what to do next, who owns it, and what was left out. The answer is a plain “9 of 11 answered” with the open questions listed, and both engineers see it.
 
 ## Contents
 
@@ -25,6 +27,12 @@ OpsRelay is an incident continuity platform for cloud operations teams. It track
 - **SLA tracking:** the target and deadline are fixed at creation, with a live countdown and four states: on track, at risk, breached and met.
 - **Audit trail:** every incident change is recorded automatically with its author and time.
 - **Smart Shift Handoff:** private drafts, frozen snapshots, acknowledgement, owned action items, completion and searchable history. Each snapshot shows what has changed on the live incident since.
+- **Continuity check:** lists the questions a handoff leaves open, and suggests the outgoing engineer's own open incidents so none is forgotten.
+- **Takeover:** accepting a handoff can assign its open incidents to the incoming engineer in the same step. Incidents that someone else has claimed are left alone.
+- **Seen before:** an incident page lists resolved ones with something in common, why they match, and what fixed them.
+- **Insights:** median response times, SLA results and handoff quality compared with the period before, incidents by service and by hour of the week, and incidents that keep passing from shift to shift.
+- **Search:** press Ctrl+K (⌘K on a Mac) to find an incident, handoff, runbook, service or person from anywhere.
+- **Copy as text:** turns a handoff into a short message for a chat channel.
 - **Dashboard:** key counts, active incidents by urgency, handoffs waiting for you, your action items, service health, engineer workload, recent activity and charts over 7 or 30 days.
 - **Services:** ownership, linked incidents and runbooks, and health derived from active incidents.
 - **Runbooks:** structured symptoms, causes, investigation, mitigation and verification steps.
@@ -44,6 +52,10 @@ All images were captured from the running application with its seeded demo data.
 | Handoff creation | Incoming handoff acknowledgement |
 | --- | --- |
 | ![Handoff creation form](screenshots/handoff-creation.png) | ![Incoming engineer reviewing a handoff](screenshots/handoff-acknowledgement.png) |
+
+| Insights | Search from anywhere |
+| --- | --- |
+| ![Insights with response times, services and busiest hours](screenshots/insights.png) | ![Search results for incidents and runbooks](screenshots/search.png) |
 
 | Handoff history |
 | --- |
@@ -100,9 +112,9 @@ All four use the `SEED_PASSWORD` value, which is `OpsRelay-Demo-2026` unless you
 ### Try the handoff in three minutes
 
 1. Sign in as Maya, open **Shift Handoffs → Prepare handoff** and choose Daniel as the incoming engineer.
-2. Write a summary, select an incident, add a next action and an action item, then publish.
-3. Sign in as Daniel. The handoff is waiting on the overview. Review each incident and acknowledge.
-4. Change the status of that incident, then reopen the handoff. The snapshot is unchanged, and a note shows what is different now.
+2. Write a summary, add the incidents it suggests, and watch the continuity check at the bottom as you fill in next actions. Add an action item, then publish.
+3. Sign in as Daniel. The handoff is waiting on the overview. Review each incident and acknowledge. Maya's incidents are now Daniel's.
+4. Change the status of one of those incidents, then reopen the handoff. The snapshot is unchanged, and a note shows what is different now.
 5. Finish the action item and complete the handoff.
 
 ### Commands
@@ -166,7 +178,8 @@ opsrelay/
 │   ├── src/
 │   │   ├── app/          Providers and routes
 │   │   ├── components/   Shared interface pieces
-│   │   ├── features/     auth, dashboard, incidents, handoffs, services, runbooks, postmortems, team
+│   │   ├── features/     auth, dashboard, incidents, handoffs, insights, search, services,
+│   │   │                 runbooks, postmortems, team
 │   │   ├── hooks/        Shared hooks
 │   │   ├── lib/          API client, query client, server clock, labels
 │   │   ├── styles/       Tailwind theme
@@ -194,7 +207,8 @@ opsrelay/
 - **One origin.** Express serves the built client, so the session cookie can be `SameSite=Strict` and CORS stays off by default.
 - **The server decides permissions.** Detail responses include a `permissions` object, calculated by the same policy modules that enforce the rules. The interface uses it to show or hide actions.
 - **Handoff changes are atomic.** Each transition updates one document, only if it is still in the expected state, and writes its history entry in the same operation. If two people acknowledge at once, exactly one succeeds.
-- **Incident writes are grouped.** A change and its audit entry share a MongoDB transaction on a replica set or Atlas. A standalone MongoDB has no transactions, so the server undoes earlier writes if a later one fails.
+- **Incident writes are grouped.** A change and its audit entry, or a handoff and the incidents it takes over, share a MongoDB transaction on a replica set or Atlas. A standalone MongoDB has no transactions, so the server undoes earlier writes if a later one fails.
+- **Matches and checks explain themselves.** Similar incidents come with the service, tags or title words they share, and the continuity check counts plain questions.
 - **SLA state is calculated, not stored.** It depends on the clock, so it is worked out on read and can never be stale.
 - **Incident numbers use an atomic counter,** so simultaneous reports never share a number.
 
@@ -207,7 +221,7 @@ opsrelay/
 | `incidents` | Number, details, severity, status, SLA target and deadline, timestamps | Service, reporter and assignee |
 | `incidentactivities` | Append-only audit entries | Incident, actor |
 | `incidentcomments` | Comments and investigation notes | Incident, author |
-| `handoffs` | Shift, briefing, status, embedded snapshots, action items and events | Outgoing, incoming and acting users; incidents |
+| `handoffs` | Shift, briefing, status, embedded snapshots, continuity result, action items and events | Outgoing, incoming and acting users; incidents |
 | `runbooks` | Structured procedures | Service, creator |
 | `postmortems` | Analysis and follow-up actions, unique per incident | Incident, author |
 | `counters` | Last incident number for each year | |
@@ -280,20 +294,24 @@ sequenceDiagram
   participant S as OpsRelay
   actor B as Incoming engineer
   A->>S: Save draft (incidents, context, actions)
+  S-->>A: Open questions
   A->>S: Publish
-  S->>S: Freeze incident snapshots
+  S->>S: Freeze snapshots and continuity result
   S-->>B: Shown as waiting for you
   B->>S: Review and acknowledge
+  S->>S: Assign open incidents to B, unless declined
   B->>S: Update action items
   B->>S: Complete
 ```
 
 1. **Draft.** Private to its author, the outgoing engineer and administrators. It can be edited or deleted.
 2. **Published.** Needs a summary and at least one incident, all unresolved. The content is now final.
-3. **Acknowledged.** The review page asks the incoming engineer to tick off each incident before accepting, with an optional note. The outgoing engineer can never acknowledge their own handoff, not even as an administrator.
+3. **Acknowledged.** The review page asks the incoming engineer to tick off each incident before accepting, with an optional note. The outgoing engineer can never acknowledge their own handoff, not even as an administrator. Open incidents that belong to the outgoing engineer, or to nobody, move to the incoming engineer unless that box is unticked, and each move is added to the incident's audit trail.
 4. **Completed.** Possible once every action item is done. An administrator can close a handoff with open work by giving a reason.
 
 Action items move between Pending, In progress and Completed while the handoff is acknowledged. Every change is recorded in the handoff's history.
+
+**Continuity check.** It asks whether there is a summary and at least one incident. For each incident it asks what has been found, what to do next and who is assigned. Every unresolved incident of the outgoing engineer that is missing from the handoff counts as one more open question. Gaps never block publishing. The form sends only which fields are filled in, not their text.
 
 ## API reference
 
@@ -308,9 +326,12 @@ The base path is `/api/v1`. Every route except health, login and logout requires
 | `POST /auth/password` | Any role | `currentPassword`, `newPassword`. Ends the user's other sessions. |
 | `GET /dashboard/overview` | Any role | `days` (7 or 30), `timezone` |
 | `GET /dashboard/activity` | Any role | `limit` (up to 50) |
+| `GET /insights` | Any role | `days` (30 or 90), `timezone` |
+| `GET /search` | Any role | `q`. Up to five each of incidents, handoffs, runbooks, services and people. |
 | `GET /incidents` | Any role | `search`, `severity`, `status` (or `ACTIVE`), `serviceId`, `environment`, `assigneeId` (or `unassigned`), `sla`, `sortBy`, `sortOrder`, `page`, `limit` |
 | `POST /incidents` | Operator | `title`, `description`, `serviceId`, `environment`, `severity`; optional `assigneeId`, `impactDescription`, `tags` |
 | `GET /incidents/:id` | Any role | Details, SLA, permissions and related records |
+| `GET /incidents/:id/similar` | Any role | Up to three resolved incidents, why they match and what fixed them |
 | `PATCH /incidents/:id` | Operator | Any of the creation fields |
 | `PATCH /incidents/:id/status` | Operator | `status`, optional `note`. Administrators: `correction`, `reason` |
 | `GET /incidents/:id/comments` | Any role | `page`, `limit` |
@@ -321,11 +342,13 @@ The base path is `/api/v1`. Every route except health, login and logout requires
 | `PATCH /postmortems/:id` | Operator | Any of the fields above |
 | `GET /handoffs` | Any role | `search`, `status`, `engineerId`, `box` (`incoming` or `outgoing`), `from`, `to`, `page`, `limit` |
 | `POST /handoffs` | Operator | `title`, `shiftStartAt`, `shiftEndAt`, `incomingEngineerId`; optional `outgoingEngineerId`, `summary`, `operationalFocus`, `blockers`, `notes`, `incidents`, `actionItems` |
-| `GET /handoffs/:id` | Any role | Snapshots with current values beside them, actions, history and permissions |
+| `GET /handoffs/suggested-incidents` | Operator | `outgoingEngineerId`. That engineer's unresolved incidents. |
+| `POST /handoffs/check` | Operator | `outgoingEngineerId`, `hasSummary`, `incidents`. Runs the continuity check without saving. |
+| `GET /handoffs/:id` | Any role | Snapshots with current values beside them, continuity result, actions, history and permissions |
 | `PATCH /handoffs/:id` | Author, outgoing engineer, admin | Draft only. Any of the fields above. |
 | `DELETE /handoffs/:id` | Author, outgoing engineer, admin | Draft only |
 | `POST /handoffs/:id/publish` | Author, outgoing engineer, admin | Freezes the snapshots |
-| `POST /handoffs/:id/acknowledge` | Incoming engineer, admin | Optional `note` |
+| `POST /handoffs/:id/acknowledge` | Incoming engineer, admin | Optional `note`, and `takeOver` to assign the open incidents to the incoming engineer |
 | `PATCH /handoffs/:id/action-items/:actionItemId` | Item owner, incoming engineer, admin | `status` |
 | `POST /handoffs/:id/complete` | Incoming engineer, admin | `reason`, required for an administrator closing open work |
 | `GET /services` | Any role | `search`, `isActive` |
@@ -361,8 +384,8 @@ npm test
 
 | Suite | Result | Covers |
 | --- | --- | --- |
-| Server | 122 tests in 9 files passed | Authentication, passwords, roles, incident lifecycle, SLA boundaries, the full handoff workflow, simultaneous requests, rollback, postmortems, dashboard and seeding |
-| Client | 25 tests in 4 files passed | Sign-in, password changes, protected routes, incident and handoff forms, status display, acknowledgement, and loading, empty and error states |
+| Server | 145 tests in 11 files passed | Authentication, passwords, roles, incident lifecycle, SLA boundaries, the full handoff workflow, the continuity check, takeover, simultaneous requests, rollback, similar incidents, search, insights, postmortems, dashboard and seeding |
+| Client | 36 tests in 6 files passed | Sign-in, password changes, protected routes, incident and handoff forms, status display, acknowledgement, search, insights, and loading, empty and error states |
 
 These results are from Windows 11 with Node.js 22.17. GitHub Actions also runs the linter, the build and both suites on every push to `main` and every pull request. The server tests send real HTTP requests to the Express app, backed by an in-memory MongoDB replica set. They never read `.env` or touch your database. The client tests use a simulated API.
 
@@ -412,7 +435,7 @@ No Code0 activities have been recorded for this project yet, so none are claimed
 - **No live telemetry.** Incidents and service health come only from what people record.
 - **No alerting integrations, email, SMS or push notifications.** Handoffs appear inside the app, and open pages refresh by polling.
 - **SLA targets are demonstration values.** They count every hour, with no business calendar.
-- **Acknowledging a handoff does not reassign its incidents.** Each one keeps its assignee until someone claims or reassigns it.
+- **Similar incidents are matched on shared tags, title words and service,** among the 300 most recently resolved. Incidents that describe the same fault in different words are not found.
 - **No self-service password recovery.** Someone who forgets their password needs an administrator to reset it.
 - **Signing out clears the browser cookie,** but a copied token would stay valid until it expires. Changing the password or deactivating the account blocks it at once.
 - **Sign-in limits are kept in memory,** so they reset on restart and are not shared between server instances.
