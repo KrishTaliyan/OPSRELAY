@@ -19,8 +19,9 @@ export function useUrlFilters(defaults) {
       setParams(
         (current) => {
           const next = new URLSearchParams(current);
-          // Any change other than paging starts again from the first page.
-          for (const [key, value] of Object.entries({ page: '1', ...changes })) {
+          // On paged lists, any change other than paging starts again from the first page.
+          const applied = 'page' in defaults ? { page: '1', ...changes } : changes;
+          for (const [key, value] of Object.entries(applied)) {
             if (value === '' || value == null || String(value) === String(defaults[key])) next.delete(key);
             else next.set(key, value);
           }
