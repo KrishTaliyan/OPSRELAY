@@ -83,6 +83,10 @@ function PostmortemForm({ incident, postmortem, people }) {
   });
   const { errors } = formState;
   const actionItems = useFieldArray({ control, name: 'actionItems' });
+  // Owners who have been deactivated since stay selectable, so saving does not lose them.
+  const currentOwners = (postmortem?.actionItems ?? []).map((item) => item.owner).filter(Boolean);
+  const owners = new Map([...currentOwners, ...people].map((person) => [person.id, person]));
+  const ownerOptions = toPersonOptions([...owners.values()]);
   const save = useSavePostmortem(incident.id, postmortem?.id, {
     onSuccess: () => navigate(viewPath),
     onError: (error) => setFormErrors(applyServerErrors(error, setError, Object.keys(schema.shape))),
@@ -165,7 +169,7 @@ function PostmortemForm({ incident, postmortem, people }) {
                   <SelectField
                     label="Owner"
                     placeholder="Choose an owner"
-                    options={toPersonOptions(people)}
+                    options={ownerOptions}
                     error={errors.actionItems?.[index]?.ownerId}
                     {...register(`actionItems.${index}.ownerId`)}
                   />

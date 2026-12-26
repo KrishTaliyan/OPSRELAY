@@ -80,6 +80,30 @@ describe('postmortems', () => {
     expect(updated.body.data.actionItems[0].completedAt).not.toBeNull();
   });
 
+  it('stays editable after a follow-up owner is deactivated', async () => {
+    const { engineer, incoming, service } = await createWorld();
+    const { id } = await reportIncident(engineer, service);
+    await advanceTo(engineer, id, 'RESOLVED');
+    const { data: saved } = (
+      await as(engineer).post(`/incidents/${id}/postmortem`, {
+        ...fullPostmortem,
+        actionItems: [{ description: 'Add an alert', ownerId: incoming.id }],
+      })
+    ).body;
+    await User.updateOne({ _id: incoming.id }, { isActive: false });
+
+    const kept = { id: saved.actionItems[0].id, description: 'Add an alert', ownerId: incoming.id };
+    const patch = (actionItems) =>
+      as(engineer).patch(`/postmortems/${saved.id}`, { impact: 'Twelve minutes, not ten.', actionItems });
+    const updated = await patch([kept]);
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.impact).toBe('Twelve minutes, not ten.');
+
+    // New work still needs someone who can do it.
+    const added = await patch([kept, { description: 'Another task', ownerId: incoming.id }]);
+    expect(added.body.error.code).toBe('INVALID_REFERENCE');
+  });
+
   it('returns a completed postmortem to draft when its incident is reopened', async () => {
     const { admin, engineer, service } = await createWorld();
     const { id } = await reportIncident(engineer, service);

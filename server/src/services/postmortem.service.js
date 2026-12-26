@@ -69,8 +69,12 @@ function assertCompletable(postmortem, incident) {
   }
 }
 
-const assertOwners = (items) =>
-  assertActiveOperators(items.map((item) => item.ownerId), 'actionItems', 'Every follow-up owner');
+/** An item that keeps its owner stays valid even if that person has been deactivated since. */
+function assertOwners(items, stored = []) {
+  const ownerById = new Map(stored.map((item) => [String(item._id), String(item.ownerId)]));
+  const assigned = items.filter((item) => !item.id || ownerById.get(item.id) !== item.ownerId);
+  return assertActiveOperators(assigned.map((item) => item.ownerId), 'actionItems', 'Every new follow-up owner');
+}
 
 export async function createPostmortem(incidentId, { actionItems, ...input }, actor) {
   const incident = await Incident.findById(incidentId).select('status').lean();
@@ -118,7 +122,7 @@ export async function updatePostmortem(id, { actionItems, ...changes }, actor) {
 
   const set = { ...changes };
   if (actionItems) {
-    await assertOwners(actionItems);
+    await assertOwners(actionItems, before.actionItems);
     set.actionItems = mergeActionItems(actionItems, before.actionItems);
   }
 
