@@ -1,12 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, LogOut } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { ChevronDown, KeyRound, LogOut } from 'lucide-react';
 import { useLogout } from '../../features/auth/api.js';
 import { useToast } from '../feedback/Toast.jsx';
 import { ROLE } from '../../lib/options.js';
 import { Avatar } from '../ui/Avatar.jsx';
 
+// Loaded on demand: this menu is on every page, and the dialog needs the form libraries.
+const ChangePasswordDialog = lazy(() => import('../../features/auth/ChangePasswordDialog.jsx'));
+
+const ITEM =
+  'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left hover:bg-surface hover:text-ink';
+
 export function UserMenu({ user }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
   const containerRef = useRef(null);
   const logout = useLogout();
   const toast = useToast();
@@ -47,14 +54,30 @@ export function UserMenu({ user }) {
           </div>
           <button
             type="button"
+            onClick={() => {
+              setIsOpen(false);
+              setIsChangingPassword(true);
+            }}
+            className={`mt-1.5 ${ITEM}`}
+          >
+            <KeyRound className="size-4" aria-hidden />
+            Change password
+          </button>
+          <button
+            type="button"
             onClick={() => logout.mutate(undefined, { onError: (error) => toast.error(error.message) })}
             disabled={logout.isPending}
-            className="mt-1.5 flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left hover:bg-surface hover:text-ink"
+            className={ITEM}
           >
             <LogOut className="size-4" aria-hidden />
             {logout.isPending ? 'Signing out…' : 'Sign out'}
           </button>
         </div>
+      )}
+      {isChangingPassword && (
+        <Suspense fallback={null}>
+          <ChangePasswordDialog user={user} onClose={() => setIsChangingPassword(false)} />
+        </Suspense>
       )}
     </div>
   );

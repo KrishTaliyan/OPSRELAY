@@ -22,6 +22,12 @@ export const useCreateMember = (options) =>
     ...options,
   });
 
+export const useResetPassword = (options) =>
+  useApiMutation(({ id, password }) => api.post(`/users/${id}/password`, { password }), {
+    success: (user) => `${user.name} has a new password and was signed out everywhere.`,
+    ...options,
+  });
+
 export const useUpdateMember = (options) =>
   useApiMutation(({ id, ...body }) => api.patch(`/users/${id}`, body), {
     success: (user) => `${user.name} updated.`,

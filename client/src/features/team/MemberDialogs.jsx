@@ -7,14 +7,15 @@ import { ConfirmDialog, Dialog, DialogActions } from '../../components/ui/Dialog
 import { ROLE, toOptions } from '../../lib/options.js';
 import { plural } from '../../utils/format.js';
 import { applyServerErrors } from '../../utils/forms.js';
-import { useCreateMember, useUpdateMember } from './api.js';
+import { newPassword } from '../auth/password.js';
+import { useCreateMember, useResetPassword, useUpdateMember } from './api.js';
 
 const name = z.string().trim().min(2, 'Use at least 2 characters.').max(80, 'Use 80 characters or fewer.');
 
 const createSchema = z.object({
   name,
   email: z.string().trim().pipe(z.email('Enter a valid email address.')),
-  password: z.string().min(10, 'Use at least 10 characters.').max(72, 'Use 72 characters or fewer.'),
+  password: newPassword,
   role: z.string(),
 });
 
@@ -93,6 +94,49 @@ export function EditMemberDialog({ member, isSelf, onClose }) {
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="primary" isLoading={update.isPending}>
             Save changes
+          </Button>
+        </DialogActions>
+      </form>
+    </Dialog>
+  );
+}
+
+const resetSchema = z.object({ password: newPassword });
+
+export function ResetPasswordDialog({ member, onClose }) {
+  const { register, handleSubmit, setError, formState } = useForm({
+    resolver: zodResolver(resetSchema),
+    defaultValues: { password: '' },
+  });
+  const reset = useResetPassword({
+    onSuccess: onClose,
+    onError: (error) => applyServerErrors(error, setError, ['password']),
+  });
+
+  return (
+    <Dialog
+      title={`Reset password for ${member.name}`}
+      description="They are signed out everywhere. Give them the new password through a secure channel."
+      onClose={onClose}
+    >
+      <form
+        noValidate
+        onSubmit={handleSubmit(({ password }) => reset.mutate({ id: member.id, password }))}
+        className="space-y-4"
+      >
+        <TextField
+          label="New password"
+          type="password"
+          required
+          autoComplete="new-password"
+          hint="At least 10 characters. Ask them to change it after signing in."
+          error={formState.errors.password}
+          {...register('password')}
+        />
+        <DialogActions>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="primary" isLoading={reset.isPending}>
+            Reset password
           </Button>
         </DialogActions>
       </form>

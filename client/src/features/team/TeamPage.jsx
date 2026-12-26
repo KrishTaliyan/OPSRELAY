@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pencil, UserCheck, UserPlus, UserX } from 'lucide-react';
+import { KeyRound, Pencil, UserCheck, UserPlus, UserX } from 'lucide-react';
 import { Link } from 'react-router';
 import { Badge, RoleBadge } from '../../components/common/Badges.jsx';
 import { DataTable } from '../../components/common/DataTable.jsx';
@@ -14,7 +14,7 @@ import { ROLE, toOptions } from '../../lib/options.js';
 import { useSession } from '../auth/api.js';
 import { useCan } from '../auth/useCan.js';
 import { useTeam, useUpdateMember } from './api.js';
-import { AddMemberDialog, DeactivateMemberDialog, EditMemberDialog } from './MemberDialogs.jsx';
+import { AddMemberDialog, DeactivateMemberDialog, EditMemberDialog, ResetPasswordDialog } from './MemberDialogs.jsx';
 
 const DEFAULTS = { search: '', role: '', isActive: '' };
 
@@ -23,6 +23,13 @@ function MemberActions({ member, isSelf, onOpen }) {
   return (
     <div className="flex lg:justify-end">
       <IconButton icon={Pencil} label={`Edit ${member.name}`} onClick={() => onOpen('edit', member)} />
+      {!isSelf && (
+        <IconButton
+          icon={KeyRound}
+          label={`Reset password for ${member.name}`}
+          onClick={() => onOpen('password', member)}
+        />
+      )}
       {!isSelf &&
         (member.isActive ? (
           <IconButton
@@ -143,6 +150,7 @@ export function TeamPage() {
       {dialog?.kind === 'edit' && (
         <EditMemberDialog member={dialog.member} isSelf={dialog.member.id === user.id} onClose={closeDialog} />
       )}
+      {dialog?.kind === 'password' && <ResetPasswordDialog member={dialog.member} onClose={closeDialog} />}
       {dialog?.kind === 'deactivate' && <DeactivateMemberDialog member={dialog.member} onClose={closeDialog} />}
     </>
   );

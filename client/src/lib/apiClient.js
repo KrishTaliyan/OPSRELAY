@@ -12,6 +12,9 @@ export class ApiError extends Error {
   }
 }
 
+/** A 401 from these is an answer about signing in, not news that a session was lost. */
+const SIGN_IN_ENDPOINTS = new Set(['/auth/login', '/auth/logout', '/auth/me']);
+
 const sessionListeners = new Set();
 export function onSessionLost(listener) {
   sessionListeners.add(listener);
@@ -51,8 +54,7 @@ export async function request(method, url, { params, body } = {}) {
     return response.data.data;
   } catch (cause) {
     const error = toApiError(cause);
-    const isAuthEndpoint = url.startsWith('/auth/');
-    if (error.status === 401 && !isAuthEndpoint) {
+    if (error.status === 401 && !SIGN_IN_ENDPOINTS.has(url)) {
       const message =
         error.code === 'ACCOUNT_INACTIVE' ? error.message : 'Your session has ended. Please sign in again.';
       sessionListeners.forEach((listener) => listener(message));
