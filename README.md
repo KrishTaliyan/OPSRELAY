@@ -1,5 +1,7 @@
 # OpsRelay
 
+[![CI](https://github.com/KrishTaliyan/OPSRELAY/actions/workflows/ci.yml/badge.svg)](https://github.com/KrishTaliyan/OPSRELAY/actions/workflows/ci.yml)
+
 **Every incident has an owner. Every handoff has context.**
 
 OpsRelay is an incident continuity platform for cloud operations teams. It tracks incidents from report to postmortem, and makes the riskiest moment of on-call work explicit: the change of shift.
@@ -27,7 +29,8 @@ OpsRelay is an incident continuity platform for cloud operations teams. It track
 - **Services:** ownership, linked incidents and runbooks, and health derived from active incidents.
 - **Runbooks:** structured symptoms, causes, investigation, mitigation and verification steps.
 - **Postmortems:** one per resolved incident, with follow-up actions. Every section is required before completion.
-- **Team:** three roles, enforced by the API. Administrators add, change and deactivate members.
+- **Team:** three roles, enforced by the API. Administrators add, change and deactivate members, and reset their passwords.
+- **Accounts:** people change their own password, which signs out their other devices.
 - **Interface:** responsive from phone to desktop, with loading, empty and error states throughout.
 
 ## Screenshots
@@ -54,7 +57,7 @@ All images were captured from the running application with its seeded demo data.
 | Backend | Node.js 22, Express 5, Mongoose 9, Zod 4, JSON Web Tokens, bcryptjs, Helmet, express-rate-limit, Morgan |
 | Database | MongoDB (local or Atlas) |
 | Testing | Vitest, Supertest, mongodb-memory-server, React Testing Library, jsdom |
-| Tooling | npm workspaces, ESLint, concurrently |
+| Tooling | npm workspaces, ESLint, concurrently, GitHub Actions |
 
 The whole project is JavaScript with ES modules.
 
@@ -69,8 +72,8 @@ The whole project is JavaScript with ES modules.
 ### Install and run
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
-cd opsrelay
+git clone https://github.com/KrishTaliyan/OPSRELAY.git
+cd OPSRELAY
 npm install
 cp .env.example .env     # PowerShell: Copy-Item .env.example .env
 npm run seed
@@ -226,7 +229,7 @@ erDiagram
 
 ## Authentication and permissions
 
-Signing in sets a signed JWT in an HttpOnly cookie that scripts cannot read. The account is loaded again on every request, so a role change or deactivation applies immediately. There is no public registration: administrators create accounts.
+Signing in sets a signed JWT in an HttpOnly cookie that scripts cannot read. The account is loaded again on every request, so a role change or deactivation applies immediately. Each session also carries a version number that must match the account. Changing or resetting a password, or deactivating the account, raises it and ends every earlier session. There is no public registration: administrators create accounts.
 
 | Action | Administrator | Engineer | Viewer |
 | --- | :---: | :---: | :---: |
@@ -243,7 +246,8 @@ Signing in sets a signed JWT in an HttpOnly cookie that scripts cannot read. The
 | Update a handoff action item | Yes | If its owner or incoming engineer | No |
 | Complete a handoff | Yes; a reason is needed if work is open | If incoming engineer and all items are done | No |
 | Write and edit postmortems | Yes | Yes | No |
-| Manage services, runbooks and team members | Yes | No | No |
+| Change own password | Yes | Yes | Yes |
+| Manage services, runbooks and team members, and reset passwords | Yes | No | No |
 
 ## Main workflows
 
@@ -301,6 +305,7 @@ The base path is `/api/v1`. Every route except health, login and logout requires
 | `POST /auth/login` | Public | `email`, `password` |
 | `POST /auth/logout` | Public | Clears the cookie |
 | `GET /auth/me` | Any role | Current user |
+| `POST /auth/password` | Any role | `currentPassword`, `newPassword`. Ends the user's other sessions. |
 | `GET /dashboard/overview` | Any role | `days` (7 or 30), `timezone` |
 | `GET /dashboard/activity` | Any role | `limit` (up to 50) |
 | `GET /incidents` | Any role | `search`, `severity`, `status` (or `ACTIVE`), `serviceId`, `environment`, `assigneeId` (or `unassigned`), `sla`, `sortBy`, `sortOrder`, `page`, `limit` |
@@ -336,16 +341,17 @@ The base path is `/api/v1`. Every route except health, login and logout requires
 | `GET /users/:id` | Any role | Team member |
 | `POST /users` | Admin | `name`, `email`, `password`, `role` |
 | `PATCH /users/:id` | Admin | `name`, `role`, `isActive` |
+| `POST /users/:id/password` | Admin | `password`. Not for your own account. Ends the member's sessions. |
 
 ```json
-{ "success": true, "data": { "items": [], "pagination": { "page": 1, "limit": 20, "total": 0, "totalPages": 0 } } }
+{ "success": true, "data": { "items": [], "pagination": { "page": 1, "limit": 20, "total": 0, "totalPages": 1 } } }
 ```
 
 ```json
 { "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Please check your input.", "details": [{ "path": "title", "message": "Title is required." }] } }
 ```
 
-Common status codes: `400` invalid input, `401` not signed in, `403` not allowed, `404` not found or not visible to you, `409` conflicts with the current state, `429` too many failed sign-ins, `503` database unavailable.
+Common status codes: `400` invalid input, `401` not signed in, `403` not allowed, `404` not found or not visible to you, `409` conflicts with the current state, `429` too many failed password attempts, `503` database unavailable.
 
 ## Testing
 
@@ -355,10 +361,10 @@ npm test
 
 | Suite | Result | Covers |
 | --- | --- | --- |
-| Server | 108 tests in 7 files passed | Authentication, roles, incident lifecycle, SLA boundaries, the full handoff workflow, simultaneous requests, rollback, postmortems, dashboard and seeding |
-| Client | 21 tests in 3 files passed | Sign-in, protected routes, incident and handoff forms, status display, acknowledgement, and loading, empty and error states |
+| Server | 122 tests in 9 files passed | Authentication, passwords, roles, incident lifecycle, SLA boundaries, the full handoff workflow, simultaneous requests, rollback, postmortems, dashboard and seeding |
+| Client | 25 tests in 4 files passed | Sign-in, password changes, protected routes, incident and handoff forms, status display, acknowledgement, and loading, empty and error states |
 
-These results are from Windows 11 with Node.js 22.17. The server tests send real HTTP requests to the Express app, backed by an in-memory MongoDB replica set. They never read `.env` or touch your database. The client tests use a simulated API.
+These results are from Windows 11 with Node.js 22.17. GitHub Actions also runs the linter, the build and both suites on every push to `main` and every pull request. The server tests send real HTTP requests to the Express app, backed by an in-memory MongoDB replica set. They never read `.env` or touch your database. The client tests use a simulated API.
 
 The first server run downloads a MongoDB binary of several hundred megabytes. To use an installed one instead, set `MONGOMS_SYSTEM_BINARY` to the path of `mongod` and `MONGOMS_SYSTEM_BINARY_VERSION_CHECK=false`.
 
@@ -370,7 +376,8 @@ The main workflows were also checked in Microsoft Edge against the running appli
 - Session tokens live only in HttpOnly, `SameSite=Strict` cookies, marked `Secure` in production.
 - Roles and ownership are checked on the server for every write. Roles sent by the client are never trusted.
 - Zod validates every request body and list filter. Unknown body fields are rejected, and search text is escaped, so query objects cannot reach MongoDB.
-- Writes from other origins are refused. Failed sign-ins are rate limited, and the error is the same for unknown emails and wrong passwords.
+- Writes from other origins are refused. Failed sign-ins and password changes are rate limited, and the sign-in error is the same for unknown emails and wrong passwords.
+- Changing a password needs the current one, and ends every other session.
 - Helmet sets security headers, including a content security policy. Request bodies are limited to 200 KB.
 - Unexpected errors are logged on the server and never returned with internal details.
 - Production refuses to start with the placeholder `JWT_SECRET`, or to seed with the default password.
@@ -384,7 +391,7 @@ OpsRelay is **not currently deployed**. The repository includes [`render.yaml`](
 1. Create an Atlas cluster and a database user, then allow connections from your Render service.
 2. In Render, create a Blueprint from this repository and enter `MONGODB_URI`. Render generates `JWT_SECRET`.
 3. Wait until the health check at `/api/v1/health` passes.
-4. Create the first accounts from your own machine. Set `NODE_ENV=production`, the Atlas `MONGODB_URI`, a strong `JWT_SECRET` and a private `SEED_PASSWORD` of at least 12 characters, then run `npm run seed`. This adds the demo team and data. Everyone shares that password, and there is no password change screen, so treat the result as a demonstration.
+4. Create the first accounts from your own machine. Set `NODE_ENV=production`, the Atlas `MONGODB_URI`, a strong `JWT_SECRET` and a private `SEED_PASSWORD` of at least 12 characters, then run `npm run seed`. This adds the demo team and data. Everyone starts with that shared password, so change each one after signing in, or deactivate the accounts you do not need.
 
 | Setting | Value |
 | --- | --- |
@@ -406,8 +413,8 @@ No Code0 activities have been recorded for this project yet, so none are claimed
 - **No alerting integrations, email, SMS or push notifications.** Handoffs appear inside the app, and open pages refresh by polling.
 - **SLA targets are demonstration values.** They count every hour, with no business calendar.
 - **Acknowledging a handoff does not reassign its incidents.** Each one keeps its assignee until someone claims or reassigns it.
-- **No password reset or change screen.**
-- **Signing out clears the browser cookie,** but a copied token would stay valid until it expires. Deactivating the account blocks it at once.
+- **No self-service password recovery.** Someone who forgets their password needs an administrator to reset it.
+- **Signing out clears the browser cookie,** but a copied token would stay valid until it expires. Changing the password or deactivating the account blocks it at once.
 - **Sign-in limits are kept in memory,** so they reset on restart and are not shared between server instances.
 - **On a standalone MongoDB,** a crash between two related writes could leave an incident change without its audit entry. Atlas and replica sets are not affected.
 - **No file attachments.** The interface has one dark theme, in English.
