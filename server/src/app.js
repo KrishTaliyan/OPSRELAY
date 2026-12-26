@@ -18,6 +18,9 @@ function serveClient(app, directory) {
 
   // Vite puts a content hash in asset file names, so they can be cached forever.
   app.use('/assets', express.static(path.join(directory, 'assets'), { immutable: true, maxAge: '1y' }));
+  // A file from an older build must be a clear 404. Answering with the app shell would make the
+  // browser try to run HTML as JavaScript.
+  app.use('/assets', (_req, res) => res.sendStatus(404));
   app.use(express.static(directory, { index: false }));
   // Any other page URL returns the app shell, and React Router takes over from there.
   app.get('/{*path}', (_req, res) => res.sendFile(indexFile, { headers: { 'Cache-Control': 'no-cache' } }));

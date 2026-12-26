@@ -26,6 +26,10 @@ function toAppError(error) {
   if (error.type === 'entity.too.large') {
     return new AppError(413, 'PAYLOAD_TOO_LARGE', 'The request is too large.');
   }
+  // Express and its body parser mark other bad requests, such as a broken URL, with a 4xx status.
+  if (error.status >= 400 && error.status < 500) {
+    return new AppError(error.status, 'BAD_REQUEST', 'The request could not be understood.');
+  }
   if (error.code === 11000) {
     const field = Object.keys(error.keyPattern ?? {})[0];
     return new AppError(
