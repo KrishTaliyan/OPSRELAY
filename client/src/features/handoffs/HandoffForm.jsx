@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Plus, Send, Trash2, X } from 'lucide-react';
-import { useFieldArray, useForm } from 'react-hook-form';
+import { ListPlus, Plus, Send, Trash2, X } from 'lucide-react';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { FormAlert, QueriesState } from '../../components/feedback/States.jsx';
 import { SelectField, TextAreaField, TextField } from '../../components/forms/Fields.jsx';
@@ -9,11 +9,13 @@ import { Button, IconButton } from '../../components/ui/Button.jsx';
 import { Panel } from '../../components/ui/Panel.jsx';
 import { useToast } from '../../components/feedback/Toast.jsx';
 import { toPersonOptions } from '../../lib/options.js';
+import { plural } from '../../utils/format.js';
 import { applyServerErrors } from '../../utils/forms.js';
 import { useSession } from '../auth/api.js';
 import { useCan } from '../auth/useCan.js';
 import { useOperators } from '../team/api.js';
-import { usePublishHandoff, useSaveHandoff } from './api.js';
+import { useContinuityCheck, usePublishHandoff, useSaveHandoff, useSuggestedIncidents } from './api.js';
+import { ContinuityPanel } from './Continuity.jsx';
 import { emptyHandoff, handoffSchema, toFormValues, toRequestBody } from './handoffFormModel.js';
 import { IncidentPicker } from './IncidentPicker.jsx';
 
@@ -60,6 +62,60 @@ function SelectedIncident({ field, index, register, errors, onRemove }) {
   );
 }
 
+/** Offers the outgoing engineer's own open incidents, which are what a handoff is mostly about. */
+function SuggestedIncidents({ incidents, isOwnShift, onAdd }) {
+  if (incidents.length === 0) return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-accent/40 bg-accent/8 px-3.5 py-3">
+      <p className="min-w-0 flex-1 basis-72">
+        <span className="font-medium text-ink">
+          {plural(incidents.length, 'open incident')} assigned to {isOwnShift ? 'you' : 'the outgoing engineer'}
+        </span>{' '}
+        {incidents.length === 1 ? 'is' : 'are'} not in this handoff yet:{' '}
+        {incidents.map((incident) => incident.title).join(', ')}.
+      </p>
+      <Button size="sm" icon={ListPlus} onClick={() => onAdd(incidents)}>
+        {incidents.length === 1 ? 'Add it' : 'Add them all'}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Checks the handoff as it is written. Watching every field re-renders on each keystroke, so this
+ * is a component of its own: typing redraws this panel and not the whole form.
+ */
+function LiveContinuity({ control, missing, onAdd }) {
+  const written = useWatch({ control });
+  const continuity = useContinuityCheck({
+    outgoingEngineerId: written.outgoingEngineerId,
+    hasSummary: Boolean(written.summary?.trim()),
+    incidents: (written.incidents ?? []).map((item) => ({
+      incidentId: item.incidentId,
+      hasContext: Boolean(item.investigationContext?.trim()),
+      hasNextAction: Boolean(item.nextAction?.trim()),
+    })),
+  });
+  if (!continuity.data) return null;
+
+  const addLeftBehind = (gap) => {
+    const incident = missing.find((candidate) => candidate.id === gap.incidentId);
+    if (gap.code !== 'LEFT_BEHIND' || !incident) return null;
+    return (
+      <Button size="sm" onClick={() => onAdd([incident])}>
+        Add
+      </Button>
+    );
+  };
+  return (
+    <ContinuityPanel
+      continuity={continuity.data}
+      description="Questions the next engineer would have. You can still publish with gaps, and they will be shown."
+      renderAction={addLeftBehind}
+    />
+  );
+}
+
 function Fields({ handoff, people }) {
   const navigate = useNavigate();
   const toast = useToast();
@@ -77,28 +133,32 @@ function Fields({ handoff, people }) {
   const actionItems = useFieldArray({ control, name: 'actionItems' });
   const selectedIds = new Set(incidents.fields.map((field) => field.incidentId));
 
+  const outgoingEngineerId = useWatch({ control, name: 'outgoingEngineerId' });
+  const suggestions = useSuggestedIncidents(outgoingEngineerId);
+  const missing = (suggestions.data?.items ?? []).filter((incident) => !selectedIds.has(incident.id));
+
   const save = useSaveHandoff(handoff?.id, { silentError: true });
   const publish = usePublishHandoff({ silentError: true });
   const isPending = save.isPending || publish.isPending;
 
-  const toggleIncident = (incident) => {
+  const addIncidents = (added) => {
     clearErrors('incidents');
-    const index = incidents.fields.findIndex((field) => field.incidentId === incident.id);
-    if (index >= 0) {
-      incidents.remove(index);
-      return;
-    }
     incidents.append(
-      {
+      added.map((incident) => ({
         incidentId: incident.id,
         incidentNumber: incident.incidentNumber,
         title: incident.title,
         investigationContext: '',
         blocker: '',
         nextAction: '',
-      },
+      })),
       { shouldFocus: false },
     );
+  };
+  const toggleIncident = (incident) => {
+    const index = incidents.fields.findIndex((field) => field.incidentId === incident.id);
+    if (index >= 0) incidents.remove(index);
+    else addIncidents([incident]);
   };
 
   const showErrors = (error) => {
@@ -236,6 +296,11 @@ function Fields({ handoff, people }) {
             {errors.incidents.message}
           </p>
         )}
+        <SuggestedIncidents
+          incidents={missing}
+          isOwnShift={outgoingEngineerId === user.id}
+          onAdd={addIncidents}
+        />
         <IncidentPicker selectedIds={selectedIds} onToggle={toggleIncident} />
         {incidents.fields.length > 0 && (
           <ul className="mt-4 space-y-3" aria-label="Selected incidents">
@@ -308,6 +373,8 @@ function Fields({ handoff, people }) {
           </ul>
         )}
       </Panel>
+
+      <LiveContinuity control={control} missing={missing} onAdd={addIncidents} />
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="ghost" to={handoff ? `/handoffs/${handoff.id}` : '/handoffs'}>

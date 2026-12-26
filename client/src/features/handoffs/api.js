@@ -21,6 +21,26 @@ export const useIncomingCount = () =>
 export const useHandoff = (id) =>
   useQuery({ queryKey: ['handoff', id], queryFn: () => api.get(`/handoffs/${id}`), refetchInterval: 60_000 });
 
+/** Unresolved incidents of the engineer who is handing over. */
+export const useSuggestedIncidents = (outgoingEngineerId) =>
+  useQuery({
+    queryKey: ['handoffs', 'suggested-incidents', outgoingEngineerId],
+    queryFn: () => api.get('/handoffs/suggested-incidents', { outgoingEngineerId }),
+    enabled: Boolean(outgoingEngineerId),
+  });
+
+/**
+ * Checks an unsaved handoff. `facts` only says what has been filled in, so it changes when a
+ * field becomes filled or empty, not on every keystroke.
+ */
+export const useContinuityCheck = (facts) =>
+  useQuery({
+    queryKey: ['handoffs', 'check', facts],
+    queryFn: () => api.post('/handoffs/check', facts),
+    enabled: Boolean(facts.outgoingEngineerId),
+    placeholderData: keepPreviousData,
+  });
+
 /** Handoff commands answer with the updated record, which goes straight into the cache. */
 function useHandoffCommand(command, { onSuccess, ...options } = {}) {
   const queryClient = useQueryClient();

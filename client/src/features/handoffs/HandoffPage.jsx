@@ -13,6 +13,7 @@ import { formatDateTime, plural } from '../../utils/format.js';
 import { humanizeMessage } from '../../utils/text.js';
 import { ActionItems } from './ActionItems.jsx';
 import { useCompleteHandoff, useDeleteHandoff, useHandoff, usePublishHandoff } from './api.js';
+import { ContinuityPanel } from './Continuity.jsx';
 import { HandoffLifecycle } from './HandoffLifecycle.jsx';
 import { HandoffRoute } from './HandoffRoute.jsx';
 import { ShiftBriefing } from './HandoffSections.jsx';
@@ -153,6 +154,12 @@ function HandoffDetails({ handoff }) {
           </div>
 
           <div className="space-y-4">
+            {handoff.continuity && (
+              <ContinuityPanel
+                continuity={handoff.continuity}
+                description={isDraft ? 'Questions the next engineer would have.' : 'As it was when published.'}
+              />
+            )}
             <ActionItems handoff={handoff} />
             {(handoff.acknowledgementNote || handoff.completionReason) && (
               <Panel title="Sign-off notes">
@@ -192,6 +199,11 @@ function HandoffDetails({ handoff }) {
         >
           {handoff.incomingEngineer.name} will be asked to acknowledge it. The summary and incident snapshots
           cannot be changed afterwards.
+          {handoff.continuity?.gaps.length > 0 && (
+            <p className="mt-3 text-warn">
+              The continuity check still shows {plural(handoff.continuity.gaps.length, 'open question')}.
+            </p>
+          )}
         </ConfirmDialog>
       )}
       {dialog === 'delete' && (

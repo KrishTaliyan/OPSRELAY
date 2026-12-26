@@ -6,9 +6,11 @@ import { TextAreaField } from '../../components/forms/Fields.jsx';
 import { PageHeader } from '../../components/layout/PageHeader.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Panel } from '../../components/ui/Panel.jsx';
+import { plural } from '../../utils/format.js';
 import { useSession } from '../auth/api.js';
 import { ActionItems } from './ActionItems.jsx';
 import { useAcknowledgeHandoff, useHandoff } from './api.js';
+import { ContinuityPanel } from './Continuity.jsx';
 import { HandoffRoute } from './HandoffRoute.jsx';
 import { ShiftBriefing } from './HandoffSections.jsx';
 import { SnapshotCard } from './SnapshotCard.jsx';
@@ -28,6 +30,7 @@ export function ReviewHandoff({ handoff }) {
   const { data: user } = useSession();
   const [reviewed, setReviewed] = useState(() => new Set());
   const [note, setNote] = useState('');
+  const [wantsTakeover, setWantsTakeover] = useState(true);
   const detailPath = `/handoffs/${handoff.id}`;
   const acknowledge = useAcknowledgeHandoff(handoff.id, {
     onSuccess: () => navigate(detailPath, { replace: true }),
@@ -35,7 +38,9 @@ export function ReviewHandoff({ handoff }) {
 
   if (!handoff.permissions.canAcknowledge) return <Navigate to={detailPath} replace />;
 
-  const { incidentSnapshots } = handoff;
+  const { incidentSnapshots, takeoverIncidents, continuity } = handoff;
+  const isIncoming = handoff.incomingEngineer.id === user.id;
+  const canTakeOver = takeoverIncidents.length > 0;
   const remaining = incidentSnapshots.length - reviewed.size;
   const toggle = (incidentId) =>
     setReviewed((current) => {
@@ -86,19 +91,49 @@ export function ReviewHandoff({ handoff }) {
           </div>
 
           <div className="space-y-4 xl:sticky xl:top-20">
+            {continuity?.gaps.length > 0 && (
+              <ContinuityPanel
+                continuity={continuity}
+                title="What this handoff leaves open"
+                description={`Worth asking ${handoff.outgoingEngineer.name} before you accept.`}
+              />
+            )}
             <ActionItems handoff={handoff} />
             <Panel title="Accept responsibility">
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
-                  acknowledge.mutate({ note: note.trim() });
+                  acknowledge.mutate({ note: note.trim(), takeOver: canTakeOver && wantsTakeover });
                 }}
               >
                 <p className="mb-4">
-                  {handoff.incomingEngineer.id === user.id
+                  {isIncoming
                     ? 'By acknowledging, you confirm that you understand the open work and now own it.'
                     : `You are acknowledging on behalf of ${handoff.incomingEngineer.name}. Your name will be recorded.`}
                 </p>
+                {canTakeOver && (
+                  <label className="mb-4 flex cursor-pointer items-start gap-2.5 rounded-md bg-raised p-3">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 shrink-0 accent-accent"
+                      checked={wantsTakeover}
+                      onChange={(event) => setWantsTakeover(event.target.checked)}
+                    />
+                    <span>
+                      <span className="font-medium text-ink">
+                        Assign {plural(takeoverIncidents.length, 'open incident')} to{' '}
+                        {isIncoming ? 'me' : handoff.incomingEngineer.name}
+                      </span>
+                      <span className="mt-0.5 flex flex-wrap gap-x-3 text-[13px] text-muted">
+                        {takeoverIncidents.map((incident) => (
+                          <span key={incident.id} className="whitespace-nowrap">
+                            {incident.incidentNumber}
+                          </span>
+                        ))}
+                      </span>
+                    </span>
+                  </label>
+                )}
                 <TextAreaField
                   label="Confirmation note (optional)"
                   rows={3}

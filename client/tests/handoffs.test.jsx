@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { AcknowledgePage } from '../src/features/handoffs/AcknowledgePage.jsx';
@@ -64,6 +64,8 @@ const published = {
   openActionItemCount: 1,
   incidentSnapshots: [snapshot(1, 'Checkout is failing'), snapshot(2, 'Refunds are failing')],
   actionItems: [{ id: 'a-1', description: 'Restart workers', owner: daniel, status: 'PENDING' }],
+  continuity: null,
+  takeoverIncidents: [],
   events: [{ id: 'e-1', type: 'PUBLISHED', description: 'Published with 2 incident snapshots', actor: maya, createdAt: now }],
   permissions: { ...noPermissions, canAcknowledge: true },
 };
@@ -87,6 +89,8 @@ describe('handoff creation', () => {
     'GET /users': { items: [maya, daniel, viewer] },
     'GET /services': { items: [service] },
     'GET /incidents': page([incident]),
+    'GET /handoffs/suggested-incidents': { items: [] },
+    'POST /handoffs/check': { passed: 2, total: 2, gaps: [] },
   };
   const publishButton = () => screen.getByRole('button', { name: 'Publish handoff' });
 
@@ -105,7 +109,7 @@ describe('handoff creation', () => {
     await userEvent.click(publishButton());
     expect(await screen.findByText('Write a summary before publishing.')).toBeVisible();
     expect(screen.getByText('Select at least one unresolved incident.')).toBeVisible();
-    expect(api.post).not.toHaveBeenCalled();
+    expect(api.post).not.toHaveBeenCalledWith('/handoffs', expect.anything());
   });
 
   it('sends incident ids and notes, but no incident facts, then publishes', async () => {
@@ -129,6 +133,37 @@ describe('handoff creation', () => {
       { incidentId: 'i-1', investigationContext: '', blocker: 'Needs approval', nextAction: '' },
     ]);
     expect(await screen.findByRole('heading', { name: 'Day to night shift' })).toBeVisible();
+  });
+
+  it('offers your own open incidents, and never sends unsaved text to the check', async () => {
+    const own = { ...incident, id: 'i-9', incidentNumber: 'OPS-2026-0009', title: 'Forgotten outage', latestNote: null };
+    const leftBehind = {
+      code: 'LEFT_BEHIND',
+      message: 'Still assigned to the outgoing engineer, but not in this handoff.',
+      incidentId: 'i-9',
+      incidentNumber: 'OPS-2026-0009',
+    };
+    const api = mockApi({
+      ...lookups,
+      'GET /handoffs/suggested-incidents': { items: [own] },
+      'POST /handoffs/check': ({ incidents }) =>
+        incidents.length ? { passed: 4, total: 4, gaps: [] } : { passed: 1, total: 2, gaps: [leftBehind] },
+    });
+    renderRoutes(routes, { path: '/handoffs/new', user: maya });
+    expect(await screen.findByText('1 open incident assigned to you')).toBeVisible();
+    expect(await screen.findByText('1 of 2 answered')).toBeVisible();
+
+    await userEvent.type(screen.getByLabelText(/Shift summary/), 'Secret so far');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText('No open questions.')).toBeVisible();
+    expect(screen.queryByText('1 open incident assigned to you')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Selected incidents' })).getByText('Forgotten outage')).toBeVisible();
+    expect(api.post).toHaveBeenLastCalledWith('/handoffs/check', {
+      outgoingEngineerId: maya.id,
+      hasSummary: true,
+      incidents: [{ incidentId: 'i-9', hasContext: false, hasNextAction: false }],
+    });
+    expect(JSON.stringify(api.post.mock.calls)).not.toContain('Secret');
   });
 });
 
@@ -179,8 +214,31 @@ describe('acknowledgement', () => {
     await userEvent.click(button);
 
     expect(await screen.findByText('Handoff acknowledged. You now own this shift.')).toBeVisible();
-    expect(api.post).toHaveBeenCalledWith('/handoffs/h-1/acknowledge', { note: 'Got it' });
+    expect(api.post).toHaveBeenCalledWith('/handoffs/h-1/acknowledge', {
+      note: 'Got it',
+      takeOver: false,
+    });
     expect(router.state.location.pathname).toBe('/handoffs/h-1');
+  });
+
+  it('shows what the handoff leaves open, and lets the engineer decline the incidents', async () => {
+    const gap = { code: 'NO_NEXT_ACTION', message: 'There is no recommended next action.', incidentId: 'i-1', incidentNumber: 'OPS-2026-0001' };
+    const open = {
+      ...published,
+      incidentSnapshots: [snapshot(1, 'Checkout is failing')],
+      continuity: { passed: 4, total: 5, gaps: [gap] },
+      takeoverIncidents: [{ id: 'i-1', incidentNumber: 'OPS-2026-0001' }],
+    };
+    const api = mockApi({ 'GET /handoffs/h-1': open, 'POST /handoffs/h-1/acknowledge': acknowledged });
+    renderRoutes(routes, { path: '/handoffs/h-1/acknowledge', user: daniel });
+    expect(await screen.findByText(/There is no recommended next action/)).toBeVisible();
+
+    const takeover = screen.getByRole('checkbox', { name: /Assign 1 open incident to me/ });
+    expect(takeover).toBeChecked();
+    await userEvent.click(takeover);
+    await userEvent.click(screen.getByLabelText('I have reviewed OPS-2026-0001'));
+    await userEvent.click(screen.getByRole('button', { name: 'Acknowledge handoff' }));
+    expect(api.post).toHaveBeenCalledWith('/handoffs/h-1/acknowledge', { note: '', takeOver: false });
   });
 
   it('sends anyone who cannot acknowledge to the read-only page', async () => {
