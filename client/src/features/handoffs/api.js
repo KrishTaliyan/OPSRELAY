@@ -64,7 +64,11 @@ export const usePublishHandoff = (options) =>
 
 export const useAcknowledgeHandoff = (id, options) =>
   useHandoffCommand((body) => api.post(`/handoffs/${id}/acknowledge`, body), {
-    success: 'Handoff acknowledged. You now own this shift.',
+    // An administrator can acknowledge for the incoming engineer, who is still the new owner.
+    success: ({ acknowledgedBy, incomingEngineer }) =>
+      acknowledgedBy.id === incomingEngineer.id
+        ? 'Handoff acknowledged. You now own this shift.'
+        : `Handoff acknowledged. ${incomingEngineer.name} now owns this shift.`,
     ...options,
   });
 

@@ -222,6 +222,21 @@ describe('acknowledgement', () => {
     expect(router.state.location.pathname).toBe('/handoffs/h-1');
   });
 
+  it('names the incoming engineer as the owner when an administrator acknowledges for them', async () => {
+    const admin = { id: 'u-admin', name: 'Alex Admin', email: 'admin@test.local', role: 'ADMIN' };
+    mockApi({
+      'GET /handoffs/h-1': published,
+      'POST /handoffs/h-1/acknowledge': { ...acknowledged, acknowledgedBy: admin },
+    });
+    renderRoutes(routes, { path: '/handoffs/h-1/acknowledge', user: admin });
+    await userEvent.click(await screen.findByLabelText('I have reviewed OPS-2026-0001'));
+    await userEvent.click(screen.getByLabelText('I have reviewed OPS-2026-0002'));
+    await userEvent.click(screen.getByRole('button', { name: 'Acknowledge handoff' }));
+
+    expect(await screen.findByText('Handoff acknowledged. Daniel Okafor now owns this shift.')).toBeVisible();
+    expect(screen.queryByText(/You now own this shift/)).not.toBeInTheDocument();
+  });
+
   it('shows what the handoff leaves open, and lets the engineer decline the incidents', async () => {
     const gap = { code: 'NO_NEXT_ACTION', message: 'There is no recommended next action.', incidentId: 'i-1', incidentNumber: 'OPS-2026-0001' };
     const open = {
