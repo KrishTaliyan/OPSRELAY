@@ -1,12 +1,13 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatDay, SERIES } from './trend.js';
 
+const isStill = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const AXIS = { stroke: 'none', tick: { fill: 'var(--color-muted)', fontSize: 12 } };
 
 function TrendTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-md border border-line-strong bg-raised px-3 py-2 shadow-lg shadow-black/40">
+    <div className="rounded-md border border-line-strong bg-raised px-3 py-2 shadow-lg shadow-shade">
       <p className="mb-1 font-medium text-ink">{formatDay(label)}</p>
       {SERIES.map(({ key, label: name, color }) => (
         <p key={key} className="flex items-center gap-2 text-[13px]">
@@ -29,7 +30,7 @@ export default function TrendBars({ data }) {
         <YAxis allowDecimals={false} {...AXIS} />
         <Tooltip content={<TrendTooltip />} cursor={{ fill: 'var(--color-raised)', opacity: 0.6 }} />
         {SERIES.map(({ key, color }) => (
-          <Bar key={key} dataKey={key} fill={color} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+          <Bar key={key} dataKey={key} fill={color} radius={[3, 3, 0, 0]} isAnimationActive={!isStill} animationDuration={900} />
         ))}
       </BarChart>
     </ResponsiveContainer>

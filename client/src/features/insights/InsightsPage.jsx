@@ -134,7 +134,7 @@ export function InsightsPage() {
       <QueryState query={insights}>
         {(data) => (
           <div className={`space-y-4 ${insights.isPlaceholderData ? 'opacity-60 transition-opacity' : ''}`}>
-            <dl className="grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+            <dl className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-sm shadow-shade sm:grid-cols-2 lg:grid-cols-3">
               {TILES.map(({ key, ...tile }) => (
                 <StatTile
                   key={key}

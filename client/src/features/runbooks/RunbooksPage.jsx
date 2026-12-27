@@ -62,20 +62,23 @@ export function RunbooksPage() {
               </EmptyState>
             ) : (
               <>
-                <ul className="divide-y divide-line">
+                <ul className="stagger grid gap-4 p-4 md:grid-cols-2 2xl:grid-cols-3">
                   {items.map((runbook) => (
-                    <li key={runbook.id} className="px-4 py-3.5">
+                    <li key={runbook.id} className="card card-link p-5">
+                      <span className="mb-4 flex size-11 items-center justify-center rounded-xl bg-accent/12 text-accent" aria-hidden>
+                        <BookOpen className="size-5" />
+                      </span>
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                         <Link
                           to={`/runbooks/${runbook.id}`}
-                          className="text-[15px] font-medium text-ink hover:text-accent"
+                          className="text-base font-semibold text-ink hover:text-accent"
                         >
                           {runbook.title}
                         </Link>
                         {runbook.isSample && <Badge>Sample</Badge>}
                       </div>
                       <p className="mt-1 max-w-prose">{runbook.description}</p>
-                      <p className="mt-1 text-[13px] text-muted">
+                      <p className="mt-3 text-[13px] text-muted">
                         <Link to={`/services/${runbook.service.id}`} className="link">
                           {runbook.service.name}
                         </Link>{' '}

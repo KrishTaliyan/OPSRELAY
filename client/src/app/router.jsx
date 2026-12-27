@@ -14,6 +14,7 @@ const runbookForm = () => import('../features/runbooks/RunbookFormPage.jsx');
 const OPERATORS = ['ADMIN', 'ENGINEER'];
 
 export const routes = [
+  { path: '/signup', lazy: page(() => import('../features/auth/SignUpPage.jsx'), 'SignUpPage') },
   { path: '/login', lazy: page(() => import('../features/auth/LoginPage.jsx'), 'LoginPage') },
   {
     element: <RequireAuth />,

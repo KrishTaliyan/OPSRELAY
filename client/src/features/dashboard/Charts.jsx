@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { ChartColumn, ListFilter, Siren } from 'lucide-react';
 import { Link } from 'react-router';
 import { Panel } from '../../components/ui/Panel.jsx';
 import { INCIDENT_STATUS, SEVERITY } from '../../lib/options.js';
@@ -8,14 +9,15 @@ import { formatDay, SERIES } from './trend.js';
 // The chart library is by far the largest dependency, so the rest of the page does not wait for it.
 const TrendBars = lazy(() => import('./TrendBars.jsx'));
 
-export function TrendChart({ data, days, onDaysChange }) {
+export function TrendChart({ data, days, onDaysChange, className = 'lg:col-span-2 xl:col-span-1' }) {
   const total = (key) => data.reduce((sum, day) => sum + day[key], 0);
   const summary = `${plural(total('created'), 'incident')} reported and ${total('resolved')} resolved in the last ${days} days`;
 
   return (
     <Panel
+      icon={ChartColumn}
       title="Incidents per day"
-      className="lg:col-span-2 xl:col-span-1"
+      className={className}
       actions={
         <div className="flex rounded-md border border-line p-0.5" role="group" aria-label="Period">
           {[7, 30].map((option) => (
@@ -86,7 +88,7 @@ function Distribution({ rows, labels, colorOf, hrefOf }) {
             </span>
             <span className="mt-1.5 block h-2 rounded-r bg-raised" aria-hidden>
               <span
-                className="block h-full rounded-r"
+                className="block h-full origin-left animate-grow rounded-r"
                 style={{ width: `${(count / max) * 100}%`, background: colorOf(key) }}
               />
             </span>
@@ -104,8 +106,48 @@ const SEVERITY_COLOR = {
   LOW: 'var(--color-muted)',
 };
 
+/** Shares of the active incidents. The list below it has the names and the links. */
+function SeverityDonut({ rows }) {
+  const total = rows.reduce((sum, row) => sum + row.count, 0);
+  const slices = rows.filter((row) => row.count > 0);
+  // A small gap keeps neighbouring slices apart without relying on their colours.
+  const gap = slices.length > 1 ? 1.5 : 0;
+  return (
+    <div className="relative mx-auto mb-4 size-40" aria-hidden>
+      <svg viewBox="0 0 100 100" className="size-full -rotate-90">
+        <circle cx="50" cy="50" r="42" fill="none" stroke="var(--color-raised)" strokeWidth="11" />
+        {slices.map(({ key, count }, index) => {
+          const before = slices.slice(0, index).reduce((sum, row) => sum + row.count, 0);
+          return (
+            <circle
+              key={key}
+              cx="50"
+              cy="50"
+              r="42"
+              fill="none"
+              stroke={SEVERITY_COLOR[key]}
+              strokeWidth="11"
+              pathLength="100"
+              strokeDasharray={`${(count / total) * 100 - gap} 100`}
+              strokeDashoffset={(-before / total) * 100}
+              className="ring-value"
+            >
+              <title>{`${SEVERITY[key]}: ${count}`}</title>
+            </circle>
+          );
+        })}
+      </svg>
+      <p className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+        <span className="font-display text-3xl font-semibold text-ink">{total}</span>
+        <span className="text-xs text-muted">active</span>
+      </p>
+    </div>
+  );
+}
+
 export const SeverityChart = ({ data }) => (
-  <Panel title="Active incidents by severity">
+  <Panel icon={Siren} title="Active incidents by severity">
+    <SeverityDonut rows={data} />
     <Distribution
       rows={data}
       labels={SEVERITY}
@@ -116,7 +158,7 @@ export const SeverityChart = ({ data }) => (
 );
 
 export const StatusChart = ({ data }) => (
-  <Panel title="All incidents by status">
+  <Panel icon={ListFilter} title="All incidents by status">
     <Distribution
       rows={data}
       labels={INCIDENT_STATUS}

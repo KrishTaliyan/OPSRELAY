@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Info, Plus } from 'lucide-react';
+import { Info, Plus, Server } from 'lucide-react';
+import { Link } from 'react-router';
 import { Badge, HealthBadge } from '../../components/common/Badges.jsx';
-import { DataTable } from '../../components/common/DataTable.jsx';
 import { FilterBar, FilterSelect, SearchInput } from '../../components/common/Filters.jsx';
 import { EmptyState, QueryState, Skeleton } from '../../components/feedback/States.jsx';
 import { PageHeader } from '../../components/layout/PageHeader.jsx';
@@ -9,34 +9,36 @@ import { Person } from '../../components/ui/Avatar.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Panel } from '../../components/ui/Panel.jsx';
 import { useUrlFilters } from '../../hooks/useUrlFilters.js';
-import { formatDate } from '../../utils/format.js';
+import { plural } from '../../utils/format.js';
 import { useCan } from '../auth/useCan.js';
 import { useServices } from './api.js';
 import { ServiceFormDialog } from './ServiceFormDialog.jsx';
 
 const DEFAULTS = { search: '', isActive: '' };
 
-const COLUMNS = [
-  {
-    key: 'name',
-    header: 'Service',
-    primary: true,
-    cell: (row) => row.name,
-  },
-  {
-    key: 'health',
-    header: 'Health',
-    cell: (row) => (row.isActive ? <HealthBadge value={row.health} /> : <Badge>Retired</Badge>),
-  },
-  { key: 'incidents', header: 'Active incidents', cell: (row) => <span className="tabular-nums">{row.activeIncidentCount}</span> },
-  { key: 'owner', header: 'Owner', cell: (row) => <Person person={row.owner} fallback="No owner" /> },
-  {
-    key: 'description',
-    header: 'Description',
-    cell: (row) => <span className="line-clamp-2 text-muted lg:max-w-md">{row.description}</span>,
-  },
-  { key: 'updated', header: 'Updated', cell: (row) => <span className="whitespace-nowrap">{formatDate(row.updatedAt)}</span> },
-];
+const TILE = { OPERATIONAL: 'bg-ok/14 text-ok', DEGRADED: 'bg-warn/16 text-warn', OUTAGE: 'bg-crit/14 text-crit' };
+
+const ServiceCard = ({ service }) => (
+  <li>
+    <Link to={`/services/${service.id}`} className="card card-link flex h-full flex-col p-5">
+      <span className="flex items-start justify-between gap-3">
+        <span
+          className={`flex size-11 items-center justify-center rounded-xl ${service.isActive ? TILE[service.health] : 'bg-raised text-muted'}`}
+          aria-hidden
+        >
+          <Server className="size-5" />
+        </span>
+        {service.isActive ? <HealthBadge value={service.health} /> : <Badge>Retired</Badge>}
+      </span>
+      <span className="mt-4 text-base font-semibold text-ink">{service.name}</span>
+      <span className="mt-1 mb-5 line-clamp-2 text-muted">{service.description}</span>
+      <span className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-[13px]">
+        <Person person={service.owner} fallback="No owner" />
+        <span className="text-muted">{plural(service.activeIncidentCount, 'active incident')}</span>
+      </span>
+    </Link>
+  </li>
+);
 
 export function HealthExplanation() {
   return (
@@ -94,7 +96,11 @@ export function ServicesPage() {
                 {!activeCount && 'Add the first service so incidents can be linked to it.'}
               </EmptyState>
             ) : (
-              <DataTable caption="Services" columns={COLUMNS} rows={items} getHref={(row) => `/services/${row.id}`} />
+              <ul aria-label="Services" className="stagger grid gap-4 p-4 md:grid-cols-2 xl:grid-cols-3">
+                {items.map((service) => (
+                  <ServiceCard key={service.id} service={service} />
+                ))}
+              </ul>
             )
           }
         </QueryState>

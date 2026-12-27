@@ -10,7 +10,7 @@ export const BrandMark = ({ className = 'size-7' }) => (
     />
     <path
       d="M28 20H13m5-5-5.500 5 5.500 5"
-      className="stroke-relay"
+      className="stroke-ink"
       strokeWidth="2.800"
       strokeLinecap="round"
       strokeLinejoin="round"

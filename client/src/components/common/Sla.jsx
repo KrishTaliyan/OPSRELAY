@@ -35,6 +35,41 @@ export function SlaBadge({ sla }) {
 
 const BAR = { ON_TRACK: 'bg-ok', AT_RISK: 'bg-warn', BREACHED: 'bg-crit', MET: 'bg-ok' };
 
+const RING = { ON_TRACK: 'text-ok', AT_RISK: 'text-warn', BREACHED: 'text-crit', MET: 'text-ok' };
+
+/** Time left as a ring that empties. A full ring in red means the deadline has passed. */
+export function SlaRing({ sla, size = 148 }) {
+  const { state, remainingMs } = useLiveSla(sla, 1000);
+  const left = Math.min(1, Math.max(0, remainingMs / (sla.targetMinutes * 60_000)));
+  const isSmall = size < 100;
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 100 100" className={`size-full -rotate-90 ${RING[state]}`} aria-hidden>
+        <circle cx="50" cy="50" r="43" fill="none" stroke="currentColor" strokeWidth="8" opacity="0.18" />
+        <circle
+          cx="50"
+          cy="50"
+          r="43"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="8"
+          strokeLinecap="round"
+          pathLength="100"
+          strokeDasharray={`${(state === 'BREACHED' ? 1 : left) * 100} 100`}
+          className="ring-value"
+        />
+      </svg>
+      <p className="absolute inset-0 flex flex-col items-center justify-center text-center leading-tight" role="timer">
+        <span className={`font-display font-semibold text-ink tabular-nums ${isSmall ? 'text-base' : 'text-xl'}`}>
+          {/* Only the largest unit fits in a small ring. */}
+          {isSmall ? formatDuration(remainingMs).split(' ')[0] : formatDuration(remainingMs, { seconds: true })}
+        </span>
+        <span className={`text-muted ${isSmall ? 'text-[10px]' : 'text-xs'}`}>{remainingMs > 0 ? 'left' : 'over'}</span>
+      </p>
+    </div>
+  );
+}
+
 export function SlaPanel({ sla, resolvedAt }) {
   const { state, remainingMs } = useLiveSla(sla, 1000);
   const used = Math.min(100, Math.max(0, (1 - remainingMs / (sla.targetMinutes * 60_000)) * 100));
@@ -47,7 +82,7 @@ export function SlaPanel({ sla, resolvedAt }) {
     <div>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-mono text-2xl font-medium text-ink" role="timer">
+          <p className="font-display text-3xl font-semibold text-ink tabular-nums" role="timer">
             {formatDuration(remainingMs, { seconds: true })}
           </p>
           <p className="mt-0.5 text-muted">{caption}</p>
@@ -57,8 +92,8 @@ export function SlaPanel({ sla, resolvedAt }) {
           {sla.isResolved ? SLA_STATE[state].toLowerCase() : SLA_STATE[state]}
         </Badge>
       </div>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden>
-        <div className={`h-full rounded-full ${BAR[state]}`} style={{ width: `${used}%` }} />
+      <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-raised" aria-hidden>
+        <div className={`h-full origin-left animate-grow rounded-full ${BAR[state]}`} style={{ width: `${used}%` }} />
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-3">
         <div>

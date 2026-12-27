@@ -33,7 +33,7 @@ export function ToastProvider({ children }) {
             <div
               key={id}
               role={kind === 'error' ? 'alert' : 'status'}
-              className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-lg border border-line-strong bg-raised p-3 text-ink shadow-xl shadow-black/40"
+              className="pointer-events-auto flex animate-slide-in w-full max-w-sm items-start gap-3 glass glass-solid rounded-2xl p-4 text-ink shadow-xl shadow-shade"
             >
               <Icon
                 className={`mt-0.5 size-4 shrink-0 ${kind === 'error' ? 'text-crit' : 'text-ok'}`}

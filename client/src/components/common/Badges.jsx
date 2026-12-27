@@ -41,7 +41,7 @@ export function SeverityBadge({ severity }) {
 const TONES = {
   neutral: 'border-line-strong bg-raised text-soft',
   accent: 'border-accent/40 bg-accent/10 text-accent',
-  relay: 'border-relay/45 bg-relay/12 text-[#a5adff]',
+  relay: 'border-relay/45 bg-relay/12 text-relay',
   ok: 'border-ok/35 bg-ok/10 text-ok',
   warn: 'border-warn/35 bg-warn/10 text-warn',
   crit: 'border-crit/40 bg-crit/10 text-crit',
@@ -49,9 +49,9 @@ const TONES = {
 
 export const Badge = ({ tone = 'neutral', icon: Icon, children }) => (
   <span
-    className={`inline-flex h-[22px] items-center gap-1.5 rounded border px-1.5 text-xs font-medium whitespace-nowrap ${TONES[tone]}`}
+    className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap ${TONES[tone]}`}
   >
-    {Icon && <Icon className="size-3" aria-hidden />}
+    {Icon ? <Icon className="size-3" aria-hidden /> : <span className="size-1.5 rounded-full bg-current" aria-hidden />}
     {children}
   </span>
 );

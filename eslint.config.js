@@ -10,7 +10,7 @@ export default [
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['client/{src,tests}/**/*.{js,jsx}'],
+    files: ['client/{src,tests,public}/**/*.{js,jsx}'],
     plugins: { 'react-hooks': reactHooks },
     languageOptions: {
       globals: globals.browser,

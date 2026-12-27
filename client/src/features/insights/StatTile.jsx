@@ -14,10 +14,10 @@ export function StatTile({ label, value, previous, format, better, empty, days }
   const Icon = isHigher ? ArrowUp : ArrowDown;
 
   return (
-    <div className="flex flex-col bg-surface px-4 py-3.5">
+    <div className="flex flex-col bg-surface p-5">
       <dt className="text-[13px] text-muted">{label}</dt>
       <dd className="mt-1">
-        <span className="text-[26px] leading-none font-semibold text-ink">{hasValue ? format(value) : '—'}</span>
+        <span className="font-display text-3xl leading-none font-semibold text-ink">{hasValue ? format(value) : '—'}</span>
         <span className="mt-2 block text-xs text-muted">
           {!hasValue && empty}
           {hasValue && !canCompare && `Nothing to compare in the ${days} days before`}

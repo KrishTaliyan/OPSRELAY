@@ -15,6 +15,7 @@ import {
   toOptions,
   toPersonOptions,
 } from '../../lib/options.js';
+import { useSession } from '../auth/api.js';
 import { useCan } from '../auth/useCan.js';
 import { useServiceOptions } from '../services/api.js';
 import { useOperators } from '../team/api.js';
@@ -37,6 +38,47 @@ const STATUS_OPTIONS = [{ value: 'ACTIVE', label: 'All active' }, ...toOptions(I
 
 const { title, severity, status, sla, service, assignee, created, updated } = incidentColumns;
 const COLUMNS = [{ ...title, sortKey: 'title' }, severity, status, sla, service, assignee, created, updated];
+
+/** One-click views. Engineers get their own work, viewers get what is going wrong. */
+function QuickViews({ filters, onChange }) {
+  const { data: user } = useSession();
+  const can = useCan();
+  const views = [
+    ['Everything', {}],
+    ['All active', { status: 'ACTIVE' }],
+    ...(can.operate
+      ? [
+          ['Assigned to me', { status: 'ACTIVE', assigneeId: user.id }],
+          ['Without an owner', { status: 'ACTIVE', assigneeId: 'unassigned' }],
+        ]
+      : []),
+    ['Past deadline', { status: 'ACTIVE', sla: 'BREACHED' }],
+    ['Resolved', { status: 'RESOLVED' }],
+  ];
+  return (
+    <div role="group" aria-label="Quick views" className="mb-4 flex flex-wrap gap-2">
+      {views.map(([label, view]) => {
+        const target = { status: '', assigneeId: '', sla: '', ...view };
+        const isActive = Object.keys(target).every((key) => filters[key] === target[key]);
+        return (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={isActive}
+            onClick={() => onChange(target)}
+            className={`h-8 rounded-full border px-3.5 text-[13px] font-medium transition duration-150 active:scale-95 ${
+              isActive
+                ? 'border-transparent bg-linear-to-r from-accent to-relay text-canvas shadow-md shadow-accent/30'
+                : 'border-line-strong bg-surface/45 text-soft hover:-translate-y-0.5 hover:border-accent hover:text-ink'
+            }`}
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export function IncidentsPage() {
   const can = useCan();
@@ -72,6 +114,7 @@ export function IncidentsPage() {
           </>
         }
       />
+      <QuickViews filters={filters} onChange={setFilters} />
       <Panel flush>
         <FilterBar activeCount={activeCount} onReset={reset}>
           <SearchInput

@@ -6,7 +6,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 export function PageHeader({ title, documentTitle, crumbs = [], description, meta, actions }) {
   useDocumentTitle(documentTitle ?? title);
   return (
-    <header className="mb-5">
+    <header className="mb-6">
       {crumbs.length > 0 && (
         <nav aria-label="Breadcrumb" className="mb-2">
           <ol className="flex flex-wrap items-center gap-1 text-[13px] text-muted">
@@ -26,8 +26,8 @@ export function PageHeader({ title, documentTitle, crumbs = [], description, met
       )}
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-80">
-          <h1 className="text-xl font-semibold">{title}</h1>
-          {description && <p className="mt-1 max-w-prose text-muted">{description}</p>}
+          <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{title}</h1>
+          {description && <p className="mt-1.5 max-w-prose text-[15px] text-muted">{description}</p>}
           {meta && <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">{meta}</div>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

@@ -27,7 +27,7 @@ export function SearchLauncher() {
         aria-label="Search"
         aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
         onClick={() => setIsOpen(true)}
-        className="flex h-8 items-center gap-2.5 rounded-md border border-line bg-canvas px-2.5 text-[13px] text-muted transition-colors hover:border-line-strong hover:text-ink sm:w-64"
+        className="flex h-10 items-center gap-2.5 rounded-xl border border-line-strong bg-surface/45 px-3.5 text-[13px] text-muted transition hover:border-accent hover:text-ink sm:w-80"
       >
         <Search className="size-4 shrink-0" aria-hidden />
         <span className="hidden flex-1 text-left sm:block">Search everything</span>

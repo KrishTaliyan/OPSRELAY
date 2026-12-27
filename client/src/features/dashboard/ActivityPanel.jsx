@@ -1,3 +1,4 @@
+import { Activity } from 'lucide-react';
 import { Link } from 'react-router';
 import { RelativeTime } from '../../components/common/Time.jsx';
 import { EmptyState, QueryState, Skeleton } from '../../components/feedback/States.jsx';
@@ -11,7 +12,7 @@ const PATHS = { incident: 'incidents', handoff: 'handoffs' };
 export function ActivityPanel() {
   const feed = useActivityFeed();
   return (
-    <Panel title="Recent activity" flush>
+    <Panel icon={Activity} title="Recent activity" flush>
       <QueryState query={feed} loading={<Skeleton rows={6} />}>
         {({ items }) =>
           items.length === 0 ? (
@@ -19,7 +20,7 @@ export function ActivityPanel() {
           ) : (
             <ul className="divide-y divide-line">
               {items.map(({ id, actor, message, subject, createdAt }) => (
-                <li key={id} className="flex gap-3 px-4 py-3">
+                <li key={id} className="flex gap-3 px-5 py-3">
                   <Avatar name={actor?.name ?? 'Unknown'} />
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 break-words text-ink">{humanizeMessage(message)}</p>

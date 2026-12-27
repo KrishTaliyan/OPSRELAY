@@ -15,7 +15,7 @@ export function HandoffLifecycle({ handoff }) {
   return (
     <ol
       aria-label="Handoff progress"
-      className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-4"
+      className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-sm shadow-shade lg:grid-cols-4"
     >
       {stages.map(([status, person, at], index) => {
         const isReached = index <= current;

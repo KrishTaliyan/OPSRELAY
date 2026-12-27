@@ -18,10 +18,14 @@ export const useSession = () =>
     staleTime: 5 * 60_000,
   });
 
-export function useLogin() {
+/** Whether visitors can sign up, and the demo accounts they may use. */
+export const useAuthOptions = () =>
+  useQuery({ queryKey: ['auth-options'], queryFn: () => api.get('/auth/options'), staleTime: Infinity });
+
+function useSignIn(mutationFn) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (credentials) => api.post('/auth/login', credentials),
+    mutationFn,
     onSuccess: ({ user }) => {
       // Never show one user's cached data to the next.
       queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== SESSION_KEY[0] });
@@ -29,6 +33,9 @@ export function useLogin() {
     },
   });
 }
+
+export const useLogin = () => useSignIn((credentials) => api.post('/auth/login', credentials));
+export const useSignUp = () => useSignIn((details) => api.post('/auth/signup', details));
 
 /**
  * Signs out with a full page load. That clears everything the previous user had in memory, and

@@ -47,7 +47,7 @@ export function UserMenu({ user }) {
         <ChevronDown className="size-4 text-muted" aria-hidden />
       </button>
       {isOpen && (
-        <div className="absolute right-0 z-30 mt-1.5 w-60 rounded-lg border border-line-strong bg-raised p-1.5 shadow-xl shadow-black/40">
+        <div className="absolute right-0 z-30 origin-top-right animate-pop mt-1.5 w-60 glass glass-solid rounded-2xl p-1.5 shadow-xl shadow-shade">
           <div className="border-b border-line-strong px-2.5 pt-1 pb-2.5">
             <p className="font-medium text-ink">{user.name}</p>
             <p className="truncate text-[13px] text-muted">{user.email}</p>

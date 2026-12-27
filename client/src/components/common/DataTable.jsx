@@ -56,13 +56,13 @@ export function DataTable({ caption, columns, rows, getHref, sort, onSort }) {
         <table className="w-full text-left [--cell-x:0.5rem] min-[1400px]:[--cell-x:0.75rem]">
           <caption className="sr-only">{caption}</caption>
           <thead>
-            <tr className="border-b border-line text-xs text-muted">
+            <tr className="border-b border-line bg-raised/45 text-xs text-muted">
               {columns.map((column) => (
                 <th
                   key={column.key}
                   scope="col"
                   aria-sort={ariaSort(column, sort)}
-                  className="px-(--cell-x) py-2.5 font-medium whitespace-nowrap first:pl-4 last:pr-4"
+                  className="px-(--cell-x) py-3 font-medium whitespace-nowrap first:pl-5 last:pr-5"
                 >
                   <SortHeader column={column} sort={sort} onSort={onSort} />
                 </th>
@@ -74,10 +74,10 @@ export function DataTable({ caption, columns, rows, getHref, sort, onSort }) {
               <tr
                 key={row.id}
                 onClick={(event) => openRow(event, row)}
-                className={`border-b border-line/60 last:border-0 ${getHref ? 'cursor-pointer hover:bg-raised/60' : ''}`}
+                className={`border-b border-line/60 last:border-0 ${getHref ? 'cursor-pointer transition-[background-color,box-shadow] hover:bg-accent/7 hover:shadow-[inset_3px_0_var(--color-accent)]' : ''}`}
               >
                 {columns.map((column) => (
-                  <td key={column.key} className={`px-(--cell-x) py-2.5 first:pl-4 last:pr-4 ${column.className ?? ''}`}>
+                  <td key={column.key} className={`px-(--cell-x) py-3.5 first:pl-5 last:pr-5 ${column.className ?? ''}`}>
                     {column === primary ? primaryCell(row) : column.cell(row)}
                   </td>
                 ))}

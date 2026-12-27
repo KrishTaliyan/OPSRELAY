@@ -16,7 +16,7 @@ const Route = ({ handoff }) => (
 );
 
 const Group = ({ title, children }) => (
-  <div className="border-t border-line px-4 py-3 first:border-0">
+  <div className="border-t border-line px-5 py-3 first:border-0">
     <h3 className="mb-2 text-xs font-medium text-muted">{title}</h3>
     <ul className="space-y-3">{children}</ul>
   </div>
@@ -32,6 +32,7 @@ export function HandoffAttention({ handoffs }) {
 
   return (
     <Panel
+      icon={ArrowRightLeft}
       title="Shift handoffs"
       flush
       actions={
@@ -48,7 +49,7 @@ export function HandoffAttention({ handoffs }) {
       {incoming.length > 0 && (
         <Group title="Waiting for you">
           {incoming.map((handoff) => (
-            <li key={handoff.id} className="rounded-md border border-warn/40 bg-warn/8 p-3">
+            <li key={handoff.id} className="rounded-xl border border-warn/40 bg-warn/8 p-4">
               <p className="font-medium text-ink">{handoff.title}</p>
               <p className="mt-1 text-[13px] text-muted">
                 From {handoff.outgoingEngineer.name} · {plural(handoff.incidentCount, 'incident')} ·{' '}

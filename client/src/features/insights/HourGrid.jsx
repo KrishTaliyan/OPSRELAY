@@ -4,7 +4,7 @@ import { plural } from '../../utils/format.js';
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const hour = (value) => `${String(value).padStart(2, '0')}:00`;
 const BLOCKS = Array.from({ length: 8 }, (_, index) => [hour(index * 3), hour((index + 1) * 3)]);
-/** One hue. On a dark surface, brighter means more. */
+/** One hue. The further from the surface colour, the more. */
 const STEPS = ['bg-raised', 'bg-heat-1', 'bg-heat-2', 'bg-heat-3', 'bg-heat-4'];
 
 const stepFor = (count, max) => (count === 0 ? 0 : Math.max(1, Math.ceil((count / max) * (STEPS.length - 1))));
@@ -59,7 +59,7 @@ export function HourGrid({ grid }) {
                   </div>
                   <div
                     aria-hidden
-                    className={`pointer-events-none absolute bottom-full z-10 mb-1.5 hidden rounded-md border border-line-strong bg-raised px-2.5 py-1.5 whitespace-nowrap text-soft shadow-lg shadow-black/40 group-hover:block ${block < 4 ? 'left-0' : 'right-0'}`}
+                    className={`pointer-events-none absolute bottom-full z-10 mb-1.5 hidden rounded-md border border-line-strong bg-raised px-2.5 py-1.5 whitespace-nowrap text-soft shadow-lg shadow-shade group-hover:block ${block < 4 ? 'left-0' : 'right-0'}`}
                   >
                     <span className="font-medium text-ink">{plural(count, 'incident')}</span>, {DAYS[day]}{' '}
                     {BLOCKS[block][0]}–{BLOCKS[block][1]}

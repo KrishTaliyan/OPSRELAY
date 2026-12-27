@@ -7,8 +7,8 @@ const STEPS = Object.keys(INCIDENT_STATUS);
 export function Lifecycle({ status, onCorrect }) {
   const current = STEPS.indexOf(status);
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-line bg-surface px-4 py-3">
-      <ol className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-2" aria-label="Lifecycle">
+    <div className="card flex flex-wrap items-center gap-x-6 gap-y-4 px-5 py-5">
+      <ol className="isolate grid min-w-0 flex-1 grid-cols-5" aria-label="Lifecycle">
         {STEPS.map((step, index) => {
           const isDone = index < current || status === 'RESOLVED';
           const isCurrent = index === current;
@@ -16,24 +16,35 @@ export function Lifecycle({ status, onCorrect }) {
             <li
               key={step}
               aria-current={isCurrent ? 'step' : undefined}
-              className={`flex items-center gap-2 ${index > current ? 'text-muted' : 'text-ink'} ${isCurrent ? 'font-semibold' : ''}`}
+              className={`relative flex flex-col items-center gap-2 text-center text-[11px] sm:text-[13px] ${
+                index > current ? 'text-muted' : 'text-ink'
+              } ${isCurrent ? 'font-semibold' : ''}`}
             >
               {index > 0 && (
-                <span aria-hidden className={`h-px w-4 sm:w-8 ${index <= current ? 'bg-accent' : 'bg-line-strong'}`} />
+                <span
+                  aria-hidden
+                  className={`absolute top-[15px] right-1/2 h-1 w-full ${index <= current ? 'bg-accent' : 'bg-line'}`}
+                />
               )}
               <span
                 aria-hidden
-                className={`flex size-[18px] items-center justify-center rounded-full border ${
+                className={`relative z-10 flex size-8 items-center justify-center rounded-full border-2 ${
                   isDone
                     ? 'border-accent bg-accent text-canvas'
                     : isCurrent
-                      ? 'border-accent'
-                      : 'border-line-strong'
+                      ? 'border-accent bg-surface'
+                      : 'border-line-strong bg-surface'
                 }`}
               >
-                {isDone ? <Check className="size-3" strokeWidth={3} /> : isCurrent && <span className="size-2 rounded-full bg-accent" />}
+                {isDone && <Check className="size-4" strokeWidth={3} />}
+                {!isDone && isCurrent && (
+                  <>
+                    <span className="absolute size-3 animate-beacon rounded-full bg-accent" />
+                    <span className="size-3 rounded-full bg-accent" />
+                  </>
+                )}
               </span>
-              {INCIDENT_STATUS[step]}
+              <span className="max-w-full truncate px-0.5">{INCIDENT_STATUS[step]}</span>
             </li>
           );
         })}

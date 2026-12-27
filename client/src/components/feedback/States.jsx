@@ -13,7 +13,7 @@ export const Skeleton = ({ rows = 5 }) => (
     {Array.from({ length: rows }, (_, index) => (
       <div
         key={index}
-        className="h-5 animate-pulse rounded bg-raised"
+        className="shimmer h-6 rounded-lg"
         style={{ width: `${100 - (index % 3) * 12}%` }}
       />
     ))}
@@ -22,8 +22,10 @@ export const Skeleton = ({ rows = 5 }) => (
 
 export const EmptyState = ({ icon: Icon = Inbox, title, children, action }) => (
   <div className="flex flex-col items-center px-6 py-10 text-center">
-    <Icon className="size-6 text-muted" aria-hidden />
-    <p className="mt-3 font-medium text-ink">{title}</p>
+    <span className="float flex size-14 items-center justify-center rounded-2xl bg-accent/14 text-accent" aria-hidden>
+      <Icon className="size-6" />
+    </span>
+    <p className="mt-4 font-medium text-ink">{title}</p>
     {children && <p className="mt-1 max-w-sm text-muted">{children}</p>}
     {action && <div className="mt-4">{action}</div>}
   </div>

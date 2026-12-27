@@ -9,6 +9,7 @@ import { PageLoader } from '../feedback/States.jsx';
 import { Sidebar } from '../navigation/Sidebar.jsx';
 import { UserMenu } from '../navigation/UserMenu.jsx';
 import { Button, IconButton } from '../ui/Button.jsx';
+import { ThemeToggle } from './ThemeToggle.jsx';
 
 const COLLAPSED_KEY = 'opsrelay.sidebar-collapsed';
 
@@ -45,22 +46,22 @@ export function AppShell() {
       </a>
 
       <aside
-        className={`sticky top-0 hidden h-dvh shrink-0 border-r border-line transition-[width] md:block ${isCollapsed ? 'w-16' : 'w-56'}`}
+        className={`sticky top-0 hidden h-dvh shrink-0 p-3 pr-0 transition-[width] duration-300 md:block ${isCollapsed ? 'w-[5.5rem]' : 'w-64'}`}
       >
-        <Sidebar isCollapsed={isCollapsed} onToggle={toggle} incomingCount={incomingCount} />
+        <Sidebar role={user.role} isCollapsed={isCollapsed} onToggle={toggle} incomingCount={incomingCount} />
       </aside>
 
       <dialog
         ref={drawerRef}
         aria-label="Navigation"
         onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
-        className="m-0 h-dvh max-h-none w-64 border-r border-line bg-rail p-0 text-soft backdrop:bg-black/60 md:hidden"
+        className="m-0 h-dvh max-h-none w-72 bg-transparent p-0 text-soft backdrop:bg-black/60 md:hidden"
       >
-        <Sidebar onNavigate={() => drawerRef.current.close()} incomingCount={incomingCount} />
+        <Sidebar role={user.role} onNavigate={() => drawerRef.current.close()} incomingCount={incomingCount} />
       </dialog>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-rail px-4 lg:px-6">
+        <header className="glass sticky top-3 z-20 mx-3 mt-3 flex h-16 items-center gap-3 rounded-3xl px-3 sm:px-4 lg:mx-6">
           <IconButton
             icon={Menu}
             label="Open navigation"
@@ -75,6 +76,7 @@ export function AppShell() {
                 Report incident
               </Button>
             )}
+            <ThemeToggle />
             <UserMenu user={user} />
           </div>
         </header>
@@ -82,10 +84,13 @@ export function AppShell() {
           ref={mainRef}
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 outline-none lg:px-6"
+          className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-8 outline-none lg:px-8"
         >
           <Suspense fallback={<PageLoader />}>
-            <Outlet />
+            {/* The key replays the entrance on every page. Filters change the address but not the path. */}
+            <div key={pathname} className="stagger">
+              <Outlet />
+            </div>
           </Suspense>
         </main>
       </div>

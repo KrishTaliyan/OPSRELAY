@@ -151,7 +151,7 @@ export function CommandPalette({ onClose }) {
         onClose();
       }}
       onClick={(event) => event.target === event.currentTarget && onClose()}
-      className="mx-auto mt-[12vh] mb-auto w-[min(40rem,calc(100vw-2rem))] rounded-lg border border-line-strong bg-surface p-0 text-soft shadow-2xl shadow-black/50 backdrop:bg-black/60"
+      className="mx-auto mt-[12vh] mb-auto w-[min(40rem,calc(100vw-2rem))] glass glass-solid rounded-3xl p-0 text-soft shadow-2xl shadow-shade backdrop:bg-black/60"
     >
       <div className="relative border-b border-line">
         <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted" aria-hidden />

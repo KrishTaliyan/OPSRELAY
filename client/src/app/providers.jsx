@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider, useToast } from '../components/feedback/Toast.jsx';
+import { Atmosphere } from '../components/layout/Atmosphere.jsx';
 import { SESSION_KEY } from '../features/auth/api.js';
 import { onSessionLost } from '../lib/apiClient.js';
 import { createQueryClient } from '../lib/queryClient.js';
@@ -26,6 +27,7 @@ export function Providers({ children, client }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
+        <Atmosphere />
         <SessionWatcher queryClient={queryClient} />
         {children}
       </ToastProvider>

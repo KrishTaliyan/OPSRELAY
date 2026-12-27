@@ -21,7 +21,7 @@ export function Dialog({ title, description, onClose, children }) {
         event.preventDefault();
         onClose();
       }}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-lg border border-line-strong bg-surface p-0 text-soft shadow-2xl shadow-black/50 backdrop:bg-black/60"
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] glass glass-solid rounded-3xl p-0 text-soft shadow-2xl shadow-shade backdrop:bg-black/60"
     >
       <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
         <div>
