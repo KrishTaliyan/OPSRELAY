@@ -6,7 +6,9 @@
 
 OpsRelay is an incident continuity platform for cloud operations teams. It tracks incidents from report to postmortem, and makes the riskiest moment of on-call work explicit: the change of shift.
 
-![OpsRelay dashboard](screenshots/dashboard.png)
+![OpsRelay public page](screenshots/welcome.png)
+
+![Engineer home page with the next deadline](screenshots/dashboard.png)
 
 **The problem.** Incidents outlive shifts. When one engineer leaves and another arrives, the investigation so far, the blockers and the next step usually travel through chat messages or memory. Work gets repeated, and nobody can say for certain who was responsible.
 
@@ -34,6 +36,9 @@ OpsRelay is an incident continuity platform for cloud operations teams. It track
 - **Search:** press Ctrl+K (⌘K on a Mac) to find an incident, handoff, runbook, service or person from anywhere.
 - **Copy as text:** turns a handoff into a short message for a chat channel.
 - **Download as CSV:** saves every incident that matches the current filters, up to 5,000, as a file that is safe to open in a spreadsheet.
+- **A home page per role:** viewers see service status in plain words, engineers see their own shift first, and administrators see the whole team.
+- **Light and dark themes:** follows the system setting until someone picks one.
+- **Front page and sign-up:** visitors can read what OpsRelay does and create an account, which is always a viewer.
 - **Dashboard:** key counts, active incidents by urgency, handoffs waiting for you, your action items, service health, engineer workload, recent activity and charts over 7 or 30 days.
 - **Services:** ownership, linked incidents and runbooks, and health derived from active incidents.
 - **Runbooks:** structured symptoms, causes, investigation, mitigation and verification steps.
@@ -106,7 +111,7 @@ The defaults in `.env.example` work with a local MongoDB. To use Atlas, set `MON
 | Engineer | Daniel Okafor | `engineer2@opsrelay.local` |
 | Viewer | Priya Nair | `viewer@opsrelay.local` |
 
-All four use the `SEED_PASSWORD` value, which is `OpsRelay-Demo-2026` unless you change it before seeding. These accounts are fictional and meant for local use only.
+The sign-in page shows the details of Maya and Priya, who use `DEMO_PASSWORD` (`demo-opsrelay`). Their password cannot be changed in the app. Avery and Daniel use `SEED_PASSWORD`, which is `OpsRelay-Demo-2026` unless you change it before seeding. Keep that one private on a public site.
 
 `npm run seed` is safe to repeat: it adds only what is missing. Demo incidents are dated relative to the moment you seed, so their SLA countdowns run out after a while. **`npm run seed:reset` deletes all OpsRelay data in the configured database** and creates a fresh set. It refuses to run when `NODE_ENV=production`.
 
@@ -144,13 +149,15 @@ The server validates these at startup and lists every problem if any are invalid
 | `JWT_SECRET` | required | Signs sessions. At least 32 characters. |
 | `SESSION_HOURS` | `8` | How long a sign-in lasts |
 | `ALLOWED_ORIGINS` | empty | Extra browser origins allowed to call the API, comma separated |
+| `ALLOW_SIGNUP` | `false` | `true` lets visitors create their own viewer account |
+| `DEMO_PASSWORD` | empty | Password of the demo viewer and engineer, shown on the sign-in page. Leave it empty when the data is real. |
 | `TRUST_PROXY_HOPS` | `0` | Reverse proxies in front of the app. Use `1` on Render. |
 | `LOGIN_RATE_LIMIT_MAX` | `10` | Failed sign-ins allowed per IP address every 15 minutes |
 | `SLA_CRITICAL_MINUTES` | `30` | SLA target for critical incidents |
 | `SLA_HIGH_MINUTES` | `120` | SLA target for high incidents |
 | `SLA_MEDIUM_MINUTES` | `480` | SLA target for medium incidents |
 | `SLA_LOW_MINUTES` | `1440` | SLA target for low incidents |
-| `SEED_PASSWORD` | required to seed | Password for the demo accounts |
+| `SEED_PASSWORD` | required to seed | Password for the demo accounts that are not shown on the sign-in page |
 
 Generate a secret with:
 
@@ -317,12 +324,14 @@ Action items move between Pending, In progress and Completed while the handoff i
 
 ## API reference
 
-The base path is `/api/v1`. Every route except health, login and logout requires a session. "Operator" means engineer or administrator.
+The base path is `/api/v1`. Every route except health, login, sign-up, sign-in options and logout requires a session. "Operator" means engineer or administrator.
 
 | Method and path | Access | Purpose and parameters |
 | --- | --- | --- |
 | `GET /health` | Public | Application and database status. `503` when the database is unreachable. |
 | `POST /auth/login` | Public | `email`, `password` |
+| `GET /auth/options` | Public | Whether sign-up is open, and the demo accounts if `DEMO_PASSWORD` is set |
+| `POST /auth/signup` | Public | `name`, `email`, `password`. Creates a viewer, if `ALLOW_SIGNUP` is `true`. |
 | `POST /auth/logout` | Public | Clears the cookie |
 | `GET /auth/me` | Any role | Current user |
 | `POST /auth/password` | Any role | `currentPassword`, `newPassword`. Ends the user's other sessions. |
@@ -387,8 +396,8 @@ npm test
 
 | Suite | Result | Covers |
 | --- | --- | --- |
-| Server | 151 tests in 11 files passed | Authentication, passwords, roles, incident lifecycle, CSV download, SLA boundaries, the full handoff workflow, the continuity check, takeover, simultaneous requests, rollback, similar incidents, search, insights, postmortems, dashboard and seeding |
-| Client | 40 tests in 6 files passed | Sign-in, password changes, protected routes, incident and handoff forms, CSV download, status display, acknowledgement, search, insights, and loading, empty and error states |
+| Server | 159 tests in 11 files passed | Authentication, sign-up, demo accounts, passwords, roles, incident lifecycle, CSV download, SLA boundaries, the full handoff workflow, the continuity check, takeover, simultaneous requests, rollback, similar incidents, search, insights, postmortems, dashboard and seeding |
+| Client | 51 tests in 7 files passed | Front page, sign-in, sign-up, demo accounts, theme, home pages, password changes, protected routes, incident and handoff forms, CSV download, status display, acknowledgement, search, insights, and loading, empty and error states |
 
 These results are from Windows 11 with Node.js 22.17. GitHub Actions also runs the linter, the build and both suites on every push to `main` and every pull request. The server tests send real HTTP requests to the Express app, backed by an in-memory MongoDB replica set. They never read `.env` or touch your database. The client tests use a simulated API.
 
