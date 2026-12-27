@@ -4,7 +4,7 @@
 
 **Every incident has an owner. Every handoff has context.**
 
-**Live demo:** <https://client-mauve-beta-96.vercel.app>. The sign-in page lists two demo accounts. The first visit after a quiet spell can take about a minute, because the free server goes to sleep.
+**Live demo:** <https://opsrelay-fb78.onrender.com>. The sign-in page lists two demo accounts. The first visit after a quiet spell can take about a minute, because the free server goes to sleep.
 
 OpsRelay is an incident continuity platform for cloud operations teams. It tracks incidents from report to postmortem, and makes the riskiest moment of on-call work explicit: the change of shift.
 
