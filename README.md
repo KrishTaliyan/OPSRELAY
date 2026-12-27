@@ -4,6 +4,8 @@
 
 **Every incident has an owner. Every handoff has context.**
 
+**Live demo:** <https://client-mauve-beta-96.vercel.app>. The sign-in page lists two demo accounts. The first visit after a quiet spell can take about a minute, because the free server goes to sleep.
+
 OpsRelay is an incident continuity platform for cloud operations teams. It tracks incidents from report to postmortem, and makes the riskiest moment of on-call work explicit: the change of shift.
 
 ![OpsRelay public page](screenshots/welcome.png)
@@ -422,7 +424,7 @@ These measures reduce common risks. The application has not had an independent s
 
 ## Deployment
 
-OpsRelay is **not currently deployed**. The repository includes [`render.yaml`](render.yaml) for [Render](https://render.com) with MongoDB Atlas. The production build has been tested locally, but the Render configuration has not been run on Render.
+OpsRelay runs on [Render](https://render.com) with MongoDB Atlas at <https://opsrelay-fb78.onrender.com>, which serves both the API and the app. [Vercel](https://vercel.com) serves the app as well, at <https://client-mauve-beta-96.vercel.app>. The repository includes [`render.yaml`](render.yaml) for setting up Render from a Blueprint.
 
 1. Create an Atlas cluster and a database user, then allow connections from your Render service.
 2. In Render, create a Blueprint from this repository and enter `MONGODB_URI`. Render generates `JWT_SECRET`.
@@ -435,7 +437,9 @@ OpsRelay is **not currently deployed**. The repository includes [`render.yaml`](
 | Start command | `npm start` |
 | Required variables | `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `TRUST_PROXY_HOPS=1` |
 
-Production cookies need HTTPS, which Render provides. Hosting the client on a different site is not supported, because the session cookie is `SameSite=Strict`.
+Production cookies need HTTPS, which Render and Vercel provide. The session cookie is `SameSite=Strict`, so the browser must reach the app and the API on one address.
+
+**Adding Vercel.** Import the repository with `client` as the root directory. [`client/vercel.json`](client/vercel.json) forwards `/api` to Render, so change the address there if your API lives elsewhere. Then set `ALLOWED_ORIGINS` on Render to the Vercel address, or sign-in from Vercel is refused.
 
 To try production mode locally, set `NODE_ENV=production` and a generated `JWT_SECRET` in `.env`, then run `npm run build` and `npm start`, and open <http://localhost:4100>.
 
