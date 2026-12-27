@@ -5,6 +5,12 @@ import { sendData } from '../utils/http.js';
 export const list = async (req, res) =>
   sendData(res, await incidentService.listIncidents(req.valid.query));
 
+export async function exportCsv(req, res) {
+  // Built before the headers are set, so a refusal is still answered as JSON.
+  const csv = await incidentService.exportIncidents(req.valid.query);
+  res.attachment('incidents.csv').send(csv);
+}
+
 export const get = async (req, res) =>
   sendData(res, await incidentService.getIncident(req.valid.params.id, req.user));
 

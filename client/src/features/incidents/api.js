@@ -1,6 +1,8 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { useToast } from '../../components/feedback/Toast.jsx';
 import { useApiMutation } from '../../hooks/useApiMutation.js';
 import { api } from '../../lib/apiClient.js';
+import { saveCsv } from '../../utils/download.js';
 
 export const useIncidents = (filters) =>
   useQuery({
@@ -9,6 +11,19 @@ export const useIncidents = (filters) =>
     // Keep showing the current page while the next one loads.
     placeholderData: keepPreviousData,
   });
+
+/** Saves every incident that matches the filters. It changes nothing, so no query is refreshed. */
+export function useDownloadIncidents() {
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (filters) => api.getText('/incidents/export', filters),
+    onSuccess: (csv) => saveCsv(csv, `incidents-${new Date().toISOString().slice(0, 10)}.csv`),
+    onError: (error) => {
+      // The session watcher already explains a lost session.
+      if (error.status !== 401) toast.error(error.message);
+    },
+  });
+}
 
 export const useIncident = (id) =>
   useQuery({

@@ -20,9 +20,9 @@ export const page = (items) => ({
  * ApiError to reject with, or a function of the request. Unexpected requests fail loudly.
  */
 export function mockApi(responses) {
-  for (const method of ['get', 'post', 'patch', 'delete']) {
+  for (const method of ['get', 'getText', 'post', 'patch', 'delete']) {
     vi.spyOn(api, method).mockImplementation(async (url, payload) => {
-      const key = `${method.toUpperCase()} ${url}`;
+      const key = `${method === 'getText' ? 'GET' : method.toUpperCase()} ${url}`;
       if (!(key in responses)) throw new Error(`Unexpected request: ${key}`);
       const response = responses[key];
       const result = typeof response === 'function' ? await response(payload) : response;

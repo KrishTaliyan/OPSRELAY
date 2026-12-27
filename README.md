@@ -33,6 +33,7 @@ OpsRelay is an incident continuity platform for cloud operations teams. It track
 - **Insights:** median response times, SLA results and handoff quality compared with the period before, incidents by service and by hour of the week, and incidents that keep passing from shift to shift.
 - **Search:** press Ctrl+K (⌘K on a Mac) to find an incident, handoff, runbook, service or person from anywhere.
 - **Copy as text:** turns a handoff into a short message for a chat channel.
+- **Download as CSV:** saves every incident that matches the current filters, up to 5,000, as a file that is safe to open in a spreadsheet.
 - **Dashboard:** key counts, active incidents by urgency, handoffs waiting for you, your action items, service health, engineer workload, recent activity and charts over 7 or 30 days.
 - **Services:** ownership, linked incidents and runbooks, and health derived from active incidents.
 - **Runbooks:** structured symptoms, causes, investigation, mitigation and verification steps.
@@ -248,6 +249,7 @@ Signing in sets a signed JWT in an HttpOnly cookie that scripts cannot read. The
 | Action | Administrator | Engineer | Viewer |
 | --- | :---: | :---: | :---: |
 | View incidents, published handoffs, services, runbooks, postmortems and dashboard | Yes | Yes | Yes |
+| Download the incident list | Yes | Yes | Yes |
 | View team members | Yes | Yes | Without emails |
 | Report incidents, comment, edit details and severity, advance status | Yes | Yes | No |
 | Claim an incident | Yes | Yes | No |
@@ -330,6 +332,7 @@ The base path is `/api/v1`. Every route except health, login and logout requires
 | `GET /search` | Any role | `q`. Up to five each of incidents, handoffs, runbooks, services and people. |
 | `GET /incidents` | Any role | `search`, `severity`, `status` (or `ACTIVE`), `serviceId`, `environment`, `assigneeId` (or `unassigned`), `sla`, `sortBy`, `sortOrder`, `page`, `limit` |
 | `POST /incidents` | Operator | `title`, `description`, `serviceId`, `environment`, `severity`; optional `assigneeId`, `impactDescription`, `tags` |
+| `GET /incidents/export` | Any role | A CSV file of every match, up to 5,000. The parameters of `GET /incidents`, except `page` and `limit`. |
 | `GET /incidents/:id` | Any role | Details, SLA, permissions and related records |
 | `GET /incidents/:id/similar` | Any role | Up to three resolved incidents, why they match and what fixed them |
 | `PATCH /incidents/:id` | Operator | Any of the creation fields |
@@ -384,8 +387,8 @@ npm test
 
 | Suite | Result | Covers |
 | --- | --- | --- |
-| Server | 145 tests in 11 files passed | Authentication, passwords, roles, incident lifecycle, SLA boundaries, the full handoff workflow, the continuity check, takeover, simultaneous requests, rollback, similar incidents, search, insights, postmortems, dashboard and seeding |
-| Client | 36 tests in 6 files passed | Sign-in, password changes, protected routes, incident and handoff forms, status display, acknowledgement, search, insights, and loading, empty and error states |
+| Server | 150 tests in 11 files passed | Authentication, passwords, roles, incident lifecycle, CSV download, SLA boundaries, the full handoff workflow, the continuity check, takeover, simultaneous requests, rollback, similar incidents, search, insights, postmortems, dashboard and seeding |
+| Client | 40 tests in 6 files passed | Sign-in, password changes, protected routes, incident and handoff forms, CSV download, status display, acknowledgement, search, insights, and loading, empty and error states |
 
 These results are from Windows 11 with Node.js 22.17. GitHub Actions also runs the linter, the build and both suites on every push to `main` and every pull request. The server tests send real HTTP requests to the Express app, backed by an in-memory MongoDB replica set. They never read `.env` or touch your database. The client tests use a simulated API.
 
@@ -399,6 +402,7 @@ The main workflows were also checked in Microsoft Edge against the running appli
 - Session tokens live only in HttpOnly, `SameSite=Strict` cookies, marked `Secure` in production.
 - Roles and ownership are checked on the server for every write. Roles sent by the client are never trusted.
 - Zod validates every request body and list filter. Unknown body fields are rejected, and search text is escaped, so query objects cannot reach MongoDB.
+- Values in a downloaded CSV that a spreadsheet could run as a formula get a leading apostrophe, so they stay text.
 - Writes from other origins are refused. Failed sign-ins and password changes are rate limited, and the sign-in error is the same for unknown emails and wrong passwords.
 - Changing a password needs the current one, and ends every other session.
 - Helmet sets security headers, including a content security policy. Request bodies are limited to 200 KB.

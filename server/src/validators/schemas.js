@@ -134,6 +134,9 @@ export const listIncidentsQuery = z.object({
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
 });
 
+/** The file holds every page. */
+export const exportIncidentsQuery = listIncidentsQuery.omit({ page: true, limit: true });
+
 export const createCommentBody = z.strictObject({
   content: requiredText('Comment', 4000),
   type: z.enum(COMMENT_TYPES).default('COMMENT'),

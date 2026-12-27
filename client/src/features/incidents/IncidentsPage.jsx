@@ -1,4 +1,4 @@
-import { Plus, SearchX } from 'lucide-react';
+import { Download, Plus, SearchX } from 'lucide-react';
 import { DataTable, Pagination } from '../../components/common/DataTable.jsx';
 import { FilterBar, FilterSelect, SearchInput } from '../../components/common/Filters.jsx';
 import { incidentColumns } from '../../components/common/incidentColumns.jsx';
@@ -18,7 +18,7 @@ import {
 import { useCan } from '../auth/useCan.js';
 import { useServiceOptions } from '../services/api.js';
 import { useOperators } from '../team/api.js';
-import { useIncidents } from './api.js';
+import { useDownloadIncidents, useIncidents } from './api.js';
 
 const DEFAULTS = {
   search: '',
@@ -42,6 +42,7 @@ export function IncidentsPage() {
   const can = useCan();
   const { filters, setFilters, reset, activeCount } = useUrlFilters(DEFAULTS);
   const incidents = useIncidents(filters);
+  const download = useDownloadIncidents();
   const serviceOptions = useServiceOptions();
   const { data: operators } = useOperators();
   const set = (key) => (value) => setFilters({ [key]: value });
@@ -57,7 +58,19 @@ export function IncidentsPage() {
       <PageHeader
         title="Incidents"
         description="Everything the team has reported, with its owner and SLA."
-        actions={reportButton}
+        actions={
+          <>
+            <Button
+              icon={Download}
+              onClick={() => download.mutate(filters)}
+              disabled={!incidents.data?.items.length}
+              isLoading={download.isPending}
+            >
+              Download CSV
+            </Button>
+            {reportButton}
+          </>
+        }
       />
       <Panel flush>
         <FilterBar activeCount={activeCount} onReset={reset}>

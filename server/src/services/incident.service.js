@@ -10,7 +10,8 @@ import { Postmortem } from '../models/Postmortem.js';
 import { Runbook } from '../models/Runbook.js';
 import { Service } from '../models/Service.js';
 import { User } from '../models/User.js';
-import { conflict, forbidden, invalidReference, notFound } from '../utils/errors.js';
+import { toCsv } from '../utils/csv.js';
+import { badRequest, conflict, forbidden, invalidReference, notFound } from '../utils/errors.js';
 import { paginate, toSearchRegex } from '../utils/http.js';
 import { presentIncident, presentPerson, refId } from '../utils/present.js';
 import { createSlaSnapshot, slaStateFilter } from '../utils/sla.js';
@@ -46,9 +47,8 @@ function buildFilter({ search, severity, status, serviceId, environment, assigne
   return all.length ? { $and: all } : {};
 }
 
-export async function listIncidents(query) {
-  const { page, limit, sortBy, sortOrder } = query;
-  const filter = buildFilter(query);
+/** Matching incidents in the requested order. The list and the CSV file share it, so they always agree. */
+async function findIncidents(filter, { sortBy, sortOrder, skip = 0, limit }) {
   const direction = sortOrder === 'asc' ? 1 : -1;
 
   // Severity and status sort by meaning, not alphabetically. "Descending" puts the most severe first.
@@ -58,24 +58,62 @@ export async function listIncidents(query) {
   };
   const sortKey = ranks[sortBy] ? 'sortRank' : sortBy;
 
-  const [documents, total] = await Promise.all([
-    Incident.aggregate([
-      { $match: filter },
-      ...(ranks[sortBy] ? [{ $addFields: { sortRank: ranks[sortBy] } }] : []),
-      // _id breaks ties so pages never repeat or skip rows.
-      { $sort: { [sortKey]: direction, _id: direction } },
-      { $skip: (page - 1) * limit },
-      { $limit: limit },
-    ]),
-    Incident.countDocuments(filter),
+  const documents = await Incident.aggregate([
+    { $match: filter },
+    ...(ranks[sortBy] ? [{ $addFields: { sortRank: ranks[sortBy] } }] : []),
+    // _id breaks ties so pages never repeat or skip rows.
+    { $sort: { [sortKey]: direction, _id: direction } },
+    { $skip: skip },
+    { $limit: limit },
   ]);
   await Incident.populate(documents, POPULATE);
 
   const now = new Date();
-  return {
-    items: documents.map((incident) => presentIncident(incident, now)),
-    pagination: paginate({ page, limit, total }),
-  };
+  return documents.map((incident) => presentIncident(incident, now));
+}
+
+export async function listIncidents(query) {
+  const { page, limit, sortBy, sortOrder } = query;
+  const filter = buildFilter(query);
+  const [items, total] = await Promise.all([
+    findIncidents(filter, { sortBy, sortOrder, skip: (page - 1) * limit, limit }),
+    Incident.countDocuments(filter),
+  ]);
+  return { items, pagination: paginate({ page, limit, total }) };
+}
+
+const EXPORT_LIMIT = 5000;
+
+/** AT_RISK becomes "At risk", as the interface shows it. */
+const toLabel = (value) => value[0] + value.slice(1).toLowerCase().replaceAll('_', ' ');
+/** Without the T and the Z, spreadsheets recognise it as a date. */
+const toUtcTime = (date) => date.toISOString().slice(0, 19).replace('T', ' ');
+
+/** Only what every role can already see in the list. */
+const EXPORT_COLUMNS = [
+  ['ID', (incident) => incident.incidentNumber],
+  ['Title', (incident) => incident.title],
+  ['Severity', (incident) => toLabel(incident.severity)],
+  ['Status', (incident) => toLabel(incident.status)],
+  ['SLA', (incident) => toLabel(incident.sla.state)],
+  ['SLA deadline (UTC)', (incident) => toUtcTime(incident.sla.deadlineAt)],
+  ['Service', (incident) => incident.service?.name],
+  ['Environment', (incident) => toLabel(incident.environment)],
+  ['Assignee', (incident) => incident.assignee?.name ?? 'Unassigned'],
+  ['Created (UTC)', (incident) => toUtcTime(incident.createdAt)],
+  ['Updated (UTC)', (incident) => toUtcTime(incident.updatedAt)],
+];
+
+/** Every matching incident as CSV. Refuses a selection that is too large rather than cutting it short. */
+export async function exportIncidents({ sortBy, sortOrder, ...filters }) {
+  const incidents = await findIncidents(buildFilter(filters), { sortBy, sortOrder, limit: EXPORT_LIMIT + 1 });
+  if (incidents.length > EXPORT_LIMIT) {
+    throw badRequest(
+      'EXPORT_TOO_LARGE',
+      `A download can hold at most ${EXPORT_LIMIT} incidents. Narrow the filters and try again.`,
+    );
+  }
+  return toCsv(EXPORT_COLUMNS, incidents);
 }
 
 export async function getIncident(id, user) {

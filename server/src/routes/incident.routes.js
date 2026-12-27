@@ -10,6 +10,7 @@ import {
   createCommentBody,
   createIncidentBody,
   createPostmortemBody,
+  exportIncidentsQuery,
   listIncidentsQuery,
   pageQuery,
   updateIncidentBody,
@@ -21,6 +22,8 @@ const params = idParams;
 
 incidentRoutes.get('/', validate({ query: listIncidentsQuery }), controller.list);
 incidentRoutes.post('/', operators, validate({ body: createIncidentBody }), controller.create);
+// Before /:id, which would otherwise read "export" as an id.
+incidentRoutes.get('/export', validate({ query: exportIncidentsQuery }), controller.exportCsv);
 incidentRoutes.get('/:id', validate({ params }), controller.get);
 incidentRoutes.patch('/:id', operators, validate({ params, body: updateIncidentBody }), controller.update);
 incidentRoutes.patch(

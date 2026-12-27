@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { IncidentStatusBadge, SeverityBadge } from '../src/components/common/Badges.jsx';
 import { SlaBadge } from '../src/components/common/Sla.jsx';
 import { CreateIncidentPage, EditIncidentPage } from '../src/features/incidents/IncidentFormPages.jsx';
@@ -167,5 +167,75 @@ describe('incident list', () => {
     renderRoutes(routes, { path: '/incidents', user: maya });
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('table', { name: 'Incidents' })).toBeInTheDocument();
+  });
+
+  describe('download', () => {
+    const downloadButton = () => screen.getByRole('button', { name: 'Download CSV' });
+
+    /** Records saved files. jsdom has no object URLs and cannot follow a download link. */
+    function captureDownloads() {
+      const files = [];
+      let blob;
+      URL.createObjectURL = (value) => {
+        blob = value;
+        return 'blob:incidents';
+      };
+      URL.revokeObjectURL = () => {};
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click() {
+        files.push({ name: this.download, blob });
+      });
+      return files;
+    }
+
+    const readText = (blob) =>
+      new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(new TextDecoder('utf-8', { ignoreBOM: true }).decode(reader.result));
+        reader.readAsArrayBuffer(blob);
+      });
+
+    it('saves everything that matches the current filters, for viewers too', async () => {
+      const files = captureDownloads();
+      const api = mockApi({
+        ...lookups,
+        'GET /incidents': page([incident]),
+        'GET /incidents/export': '"ID","Title"\r\n"OPS-2026-0001","Café is failing"\r\n',
+      });
+      renderRoutes(routes, { path: '/incidents?severity=CRITICAL&search=fail&sortBy=title', user: viewer });
+      expect(downloadButton()).toBeDisabled();
+      await screen.findByRole('table', { name: 'Incidents' });
+      await userEvent.click(downloadButton());
+
+      await waitFor(() => expect(files).toHaveLength(1));
+      expect(api.getText).toHaveBeenCalledWith(
+        '/incidents/export',
+        expect.objectContaining({ severity: 'CRITICAL', search: 'fail', sortBy: 'title', sortOrder: 'desc' }),
+      );
+      expect(files[0].name).toMatch(/^incidents-\d{4}-\d{2}-\d{2}\.csv$/);
+      expect(await readText(files[0].blob)).toBe('\uFEFF"ID","Title"\r\n"OPS-2026-0001","Café is failing"\r\n');
+    });
+
+    it('is not offered when nothing matches', async () => {
+      mockApi({ ...lookups, 'GET /incidents': page([]) });
+      renderRoutes(routes, { path: '/incidents?severity=LOW', user: maya });
+      expect(await screen.findByText('No incidents match these filters')).toBeVisible();
+      expect(downloadButton()).toBeDisabled();
+    });
+
+    it('explains a refusal and saves nothing', async () => {
+      const files = captureDownloads();
+      const message = 'A download can hold at most 5000 incidents. Narrow the filters and try again.';
+      mockApi({
+        ...lookups,
+        'GET /incidents': page([incident]),
+        'GET /incidents/export': new ApiError({ status: 400, code: 'EXPORT_TOO_LARGE', message }),
+      });
+      renderRoutes(routes, { path: '/incidents', user: maya });
+      await screen.findByRole('table', { name: 'Incidents' });
+      await userEvent.click(downloadButton());
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+      expect(downloadButton()).toBeEnabled();
+      expect(files).toEqual([]);
+    });
   });
 });

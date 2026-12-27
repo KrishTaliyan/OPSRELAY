@@ -249,6 +249,91 @@ describe('listing', () => {
     }
   });
 
+  describe('as a CSV file', () => {
+    const download = (user, query = '') => as(user).get(`/incidents/export?${query}`);
+    const numbersIn = (csv) => csv.match(/OPS-\d{4}-\d{4}/g) ?? [];
+
+    it('holds every match in the requested order, whatever the page', async () => {
+      const { engineer, service } = await createWorld();
+      const reported = {};
+      for (const severity of ['LOW', 'CRITICAL', 'MEDIUM', 'HIGH']) {
+        reported[severity] = await reportIncident(engineer, service, { severity, title: `${severity} problem` });
+      }
+      const inOrder = (...severities) => severities.map((severity) => reported[severity].incidentNumber);
+
+      const all = await download(engineer, 'sortBy=severity&sortOrder=desc&page=2&limit=1');
+      expect(all.status).toBe(200);
+      expect(all.headers['content-type']).toBe('text/csv; charset=utf-8');
+      expect(all.headers['content-disposition']).toBe('attachment; filename=incidents.csv');
+      expect(numbersIn(all.text)).toEqual(inOrder('CRITICAL', 'HIGH', 'MEDIUM', 'LOW'));
+
+      const filtered = await download(engineer, `severity=HIGH&serviceId=${service.id}&assigneeId=unassigned`);
+      expect(numbersIn(filtered.text)).toEqual(inOrder('HIGH'));
+      expect(numbersIn((await download(engineer, 'search=medium')).text)).toEqual(inOrder('MEDIUM'));
+      expect(numbersIn((await download(engineer, 'status=RESOLVED')).text)).toEqual([]);
+    });
+
+    it('gives every role what the list shows, and nothing more', async () => {
+      const { admin, engineer, viewer, service } = await createWorld();
+      const incident = await reportIncident(engineer, service, { assigneeId: engineer.id });
+      const time = (value) => value.slice(0, 19).replace('T', ' ');
+      const expected = [
+        '"ID","Title","Severity","Status","SLA","SLA deadline (UTC)","Service","Environment","Assignee","Created (UTC)","Updated (UTC)"',
+        `"${incident.incidentNumber}","${incident.title}","High","Open","On track","${time(incident.sla.deadlineAt)}","${service.name}","Production","${engineer.name}","${time(incident.createdAt)}","${time(incident.updatedAt)}"`,
+        '',
+      ].join('\r\n');
+
+      for (const user of [admin, engineer, viewer]) expect((await download(user)).text).toBe(expected);
+      expect((await download(null)).status).toBe(401);
+    });
+
+    it('never lets a value start a spreadsheet formula', async () => {
+      const { admin } = await createWorld();
+      const service = await createService(admin, { name: '@SUM(A1)' });
+      const assignee = await createUser('ENGINEER', { name: '+1 Engineer' });
+      const titles = {
+        '=HYPERLINK("https://evil.test")': '\'=HYPERLINK(""https://evil.test"")',
+        '-2+3 workers': "'-2+3 workers",
+        '\uFF1D1+1 full width': "'\uFF1D1+1 full width",
+        'Split here;=1+1;done': "Split here;'=1+1;done",
+        'Split here;"=1+1;done': 'Split here;\'""=1+1;done',
+        'Split here\n =1+1': "Split here\n' =1+1",
+        'Load is 5-10% up, a=b': 'Load is 5-10% up, a=b',
+      };
+      for (const title of Object.keys(titles)) {
+        await reportIncident(admin, service, { title, assigneeId: assignee.id });
+      }
+
+      const { text } = await download(admin);
+      for (const cell of Object.values(titles)) expect(text).toContain(`,"${cell}",`);
+      expect(text).toContain(`,"'@SUM(A1)",`);
+      expect(text).toContain(`,"'+1 Engineer",`);
+    });
+
+    it('refuses more incidents than a file can hold', async () => {
+      const { engineer, service } = await createWorld();
+      const { id } = await reportIncident(engineer, service);
+      const { _id, incidentNumber, ...fields } = await Incident.findById(id).lean();
+      const copies = Array.from({ length: 5000 }, (_, index) => ({ ...fields, incidentNumber: `COPY-${index}` }));
+      await Incident.collection.insertMany(copies);
+
+      const refused = await download(engineer);
+      expect(refused.status).toBe(400);
+      expect(refused.body.error.code).toBe('EXPORT_TOO_LARGE');
+
+      await Incident.deleteOne({ _id });
+      const largest = await download(engineer);
+      expect(largest.text).not.toContain(incidentNumber);
+      expect(largest.text.match(/COPY-/g)).toHaveLength(5000);
+    });
+
+    it('checks the filters like the list does', async () => {
+      const { engineer } = await createWorld();
+      expect((await download(engineer, 'severity=URGENT')).status).toBe(400);
+      expect((await download(engineer, 'sortBy=passwordHash')).status).toBe(400);
+    });
+  });
+
   it('rejects unknown sort fields, invalid ids and missing records', async () => {
     const { engineer } = await createWorld();
     expect((await as(engineer).get('/incidents?sortBy=passwordHash')).status).toBe(400);

@@ -46,12 +46,12 @@ function toApiError(error) {
 // The session travels in an HttpOnly cookie, so no token is ever visible to this code.
 const http = axios.create({ baseURL: '/api/v1', timeout: 20_000 });
 
-/** Sends a request and returns the `data` part of the response envelope. */
-export async function request(method, url, { params, body } = {}) {
+/** Sends a request and returns the `data` part of the response envelope, or the whole answer if it `isText`. */
+export async function request(method, url, { params, body, isText = false } = {}) {
   try {
     const response = await http.request({ method, url, params, data: body });
     syncServerClock(response.headers?.date);
-    return response.data.data;
+    return isText ? response.data : response.data.data;
   } catch (cause) {
     const error = toApiError(cause);
     if (error.status === 401 && !SIGN_IN_ENDPOINTS.has(url)) {
@@ -65,6 +65,8 @@ export async function request(method, url, { params, body } = {}) {
 
 export const api = {
   get: (url, params) => request('get', url, { params }),
+  /** For answers that are plain text, such as a CSV file. Errors are still JSON. */
+  getText: (url, params) => request('get', url, { params, isText: true }),
   post: (url, body = {}) => request('post', url, { body }),
   patch: (url, body) => request('patch', url, { body }),
   delete: (url) => request('delete', url),
