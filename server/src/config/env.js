@@ -38,6 +38,14 @@ const envSchema = z
           .map((origin) => origin.trim().replace(/\/$/, ''))
           .filter(Boolean),
       ),
+    ALLOW_SIGNUP: z
+      .enum(['true', 'false'], { error: 'must be true or false' })
+      .default('false')
+      .transform((value) => value === 'true'),
+    DEMO_PASSWORD: z
+      .string()
+      .default('')
+      .refine((value) => !value || value.length >= 10, 'must be at least 10 characters'),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
     LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
     SLA_CRITICAL_MINUTES: minutes(30),

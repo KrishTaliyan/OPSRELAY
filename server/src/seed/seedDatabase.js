@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { DEMO_EMAILS } from '../config/constants.js';
 import { isInsecureValue } from '../config/env.js';
 import { Runbook } from '../models/Runbook.js';
 import { Service } from '../models/Service.js';
@@ -10,9 +11,12 @@ import { handoffs, incidents, runbooks, services, users } from './data.js';
 /** The published demo password from .env.example. */
 export const DEMO_PASSWORD = 'OpsRelay-Demo-2026';
 
-export function assertSeedPassword(password, isProduction) {
+export function assertSeedPassword(password, isProduction, demoPassword) {
   if (!password) throw new Error('SEED_PASSWORD is required. Copy .env.example to .env, or set it.');
   if (password.length < 10) throw new Error('SEED_PASSWORD must be at least 10 characters.');
+  if (password === demoPassword) {
+    throw new Error('SEED_PASSWORD must differ from DEMO_PASSWORD, which visitors can see.');
+  }
   if (isProduction && (password === DEMO_PASSWORD || password.length < 12 || isInsecureValue(password))) {
     throw new Error('Refusing to seed production with a default or weak SEED_PASSWORD (use 12+ characters).');
   }
@@ -21,19 +25,26 @@ export function assertSeedPassword(password, isProduction) {
 const countTrue = (results) => results.filter(Boolean).length;
 
 /** Creates whatever sample records are missing. Existing records are never modified. */
-export async function seedDatabase({ password, now = new Date() }) {
+export async function seedDatabase({ password, demoPassword = password, now = new Date() }) {
   const inserted = {};
   const userIds = {};
   const serviceIds = {};
 
   const passwordHash = await hashPassword(password);
+  const demoPasswordHash = await hashPassword(demoPassword);
   inserted.users = 0;
   for (const { key, ...user } of users) {
     // Matched by email, so an account created by hand is reused rather than duplicated.
     const existing = await User.findOne({ email: user.email }).select('_id').lean();
     userIds[key] = existing?._id ?? seedId(`user:${key}`);
     if (existing) continue;
-    await insertOnce(User, { _id: userIds[key], ...user, passwordHash, createdAt: now, updatedAt: now });
+    await insertOnce(User, {
+      _id: userIds[key],
+      ...user,
+      passwordHash: DEMO_EMAILS.includes(user.email) ? demoPasswordHash : passwordHash,
+      createdAt: now,
+      updatedAt: now,
+    });
     inserted.users += 1;
   }
 

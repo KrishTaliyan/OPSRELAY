@@ -61,6 +61,9 @@ export const createUserBody = z.strictObject({
   role,
 });
 
+/** Without a role: whoever signs up is a viewer. */
+export const signUpBody = createUserBody.omit({ role: true });
+
 export const updateUserBody = atLeastOneField(
   z.strictObject({ name: requiredText('Name', 80, 2), role, isActive: z.boolean() }).partial(),
 );

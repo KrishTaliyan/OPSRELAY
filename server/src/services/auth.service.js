@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { DEMO_EMAILS, ROLES } from '../config/constants.js';
 import { env } from '../config/env.js';
 import { User } from '../models/User.js';
 import { logger } from '../utils/logger.js';
@@ -27,12 +28,25 @@ export async function login({ email, password }) {
   return { user: presentUser(user), sessionVersion: user.sessionVersion ?? 0 };
 }
 
+/** Sign-in details that visitors may see. Empty unless DEMO_PASSWORD is set. */
+export async function listDemoAccounts() {
+  if (!env.DEMO_PASSWORD) return [];
+  const users = await User.find({ email: { $in: DEMO_EMAILS }, role: { $ne: ROLES.ADMIN }, isActive: true })
+    .sort({ role: -1 })
+    .lean();
+  return users.map(({ email, role }) => ({ email, role, password: env.DEMO_PASSWORD }));
+}
+
 /**
  * Changes the user's own password and ends every existing session. Returns the new session
  * version, so the caller can keep the current device signed in.
  */
 export async function changePassword(userId, { currentPassword, newPassword }) {
-  const { passwordHash } = await User.findById(userId).select('+passwordHash').lean();
+  const { email, passwordHash } = await User.findById(userId).select('+passwordHash').lean();
+  // Otherwise one visitor could lock out all the others.
+  if (env.DEMO_PASSWORD && DEMO_EMAILS.includes(email)) {
+    throw forbidden('The password of a demo account cannot be changed.', 'DEMO_ACCOUNT');
+  }
   if (!(await bcrypt.compare(currentPassword, passwordHash))) {
     throw badRequest('INVALID_CREDENTIALS', 'Your current password is incorrect.', [
       { path: 'currentPassword', message: 'This is not your current password.' },

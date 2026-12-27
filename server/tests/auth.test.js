@@ -65,6 +65,81 @@ describe('login', () => {
   });
 });
 
+describe('demo accounts', () => {
+  const shown = async () => (await anonymous().get('/auth/options')).body.data.demoAccounts;
+
+  it('shows sign-in details that work', async () => {
+    const passwordHash = await hashPassword('demo-password');
+    await createUser('ENGINEER', { email: 'engineer1@opsrelay.local', passwordHash });
+    await createUser('VIEWER', { email: 'viewer@opsrelay.local', passwordHash });
+    const accounts = await shown();
+    expect(accounts).toEqual([
+      { email: 'viewer@opsrelay.local', role: 'VIEWER', password: 'demo-password' },
+      { email: 'engineer1@opsrelay.local', role: 'ENGINEER', password: 'demo-password' },
+    ]);
+    for (const { email, password } of accounts) expect((await login(email, password)).status).toBe(200);
+  });
+
+  it('never shows administrators, inactive accounts or anyone else', async () => {
+    await createUser('ADMIN', { email: 'engineer1@opsrelay.local' });
+    await createUser('VIEWER', { email: 'viewer@opsrelay.local', isActive: false });
+    expect(await shown()).toEqual([]);
+  });
+
+  it('keeps visitors from changing the shared password', async () => {
+    const demo = await createUser('VIEWER', {
+      email: 'viewer@opsrelay.local',
+      passwordHash: await hashPassword('demo-password'),
+    });
+    const body = { currentPassword: 'demo-password', newPassword: 'a-brand-new-password' };
+    const response = await as(demo).post('/auth/password', body);
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('DEMO_ACCOUNT');
+    expect((await login('viewer@opsrelay.local', 'demo-password')).status).toBe(200);
+  });
+
+  it('is off unless a password of reasonable length is configured', () => {
+    const base = { MONGODB_URI: 'mongodb://localhost/x', JWT_SECRET: 'a'.repeat(40) };
+    expect(parseEnv(base).DEMO_PASSWORD).toBe('');
+    expect(() => parseEnv({ ...base, DEMO_PASSWORD: 'demo' })).toThrow(/at least 10/);
+  });
+});
+
+describe('sign-up', () => {
+  const details = { name: 'New Person', email: 'New@test.local', password: 'a-long-enough-password' };
+
+  it('creates a viewer and signs them in', async () => {
+    expect((await anonymous().get('/auth/options')).body.data.canSignUp).toBe(true);
+    const response = await anonymous().post('/auth/signup', details);
+    expect(response.status).toBe(201);
+    expect(response.body.data.user).toMatchObject({ name: 'New Person', email: 'new@test.local', role: 'VIEWER' });
+    expect(JSON.stringify(response.body)).not.toMatch(/passwordHash/);
+
+    const cookie = response.headers['set-cookie'][0].split(';')[0];
+    expect((await anonymous().get('/auth/me').set('Cookie', cookie)).status).toBe(200);
+    expect((await login('new@test.local', details.password)).status).toBe(200);
+  });
+
+  it('never lets anyone choose a role, reuse an email or pick a weak password', async () => {
+    expect((await anonymous().post('/auth/signup', { ...details, role: 'ADMIN' })).status).toBe(400);
+    expect((await anonymous().post('/auth/signup', { ...details, email: 'eng@test.local' })).status).toBe(409);
+    expect((await anonymous().post('/auth/signup', { ...details, password: 'short' })).status).toBe(400);
+    expect(await User.countDocuments()).toBe(1);
+  });
+
+  it('limits how many accounts one visitor can create', async () => {
+    const attempt = () => anonymous().post('/auth/signup', { ...details, password: 'short' });
+    for (let i = 0; i < 10; i += 1) expect((await attempt()).status).toBe(400);
+    expect((await attempt()).status).toBe(429);
+  });
+
+  it('is off unless it is switched on', () => {
+    const base = { MONGODB_URI: 'mongodb://localhost/x', JWT_SECRET: 'a'.repeat(40) };
+    expect(parseEnv(base).ALLOW_SIGNUP).toBe(false);
+    expect(() => parseEnv({ ...base, ALLOW_SIGNUP: 'yes' })).toThrow(/true or false/);
+  });
+});
+
 describe('sessions', () => {
   it('returns the current user', async () => {
     expect((await as(user).get('/auth/me')).body.data.user.id).toBe(user.id);

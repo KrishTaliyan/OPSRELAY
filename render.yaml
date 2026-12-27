@@ -16,6 +16,12 @@ services:
         value: 22.17.0
       - key: TRUST_PROXY_HOPS
         value: 1
+      # Lets visitors create their own read-only account.
+      - key: ALLOW_SIGNUP
+        value: "true"
+      # Shown on the sign-in page for the demo viewer and engineer. Remove it before storing real data.
+      - key: DEMO_PASSWORD
+        value: demo-opsrelay
       - key: JWT_SECRET
         generateValue: true
       - key: MONGODB_URI

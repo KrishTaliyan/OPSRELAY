@@ -269,6 +269,7 @@ describe('seed', () => {
   it('refuses default or weak passwords in production', () => {
     expect(() => assertSeedPassword(DEMO_PASSWORD, true)).toThrow(/Refusing/);
     expect(() => assertSeedPassword(undefined, false)).toThrow(/required/);
+    expect(() => assertSeedPassword('shown-to-visitors', false, 'shown-to-visitors')).toThrow(/must differ/);
     expect(() => assertSeedPassword(DEMO_PASSWORD, false)).not.toThrow();
   });
 });

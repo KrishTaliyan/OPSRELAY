@@ -4,6 +4,9 @@ export const ROLES = Object.freeze({ ADMIN: 'ADMIN', ENGINEER: 'ENGINEER', VIEWE
 /** Roles that can own operational work: incidents, handoffs and action items. */
 export const OPERATOR_ROLES = Object.freeze([ROLES.ADMIN, ROLES.ENGINEER]);
 
+/** Accounts whose sign-in details are shown to visitors when DEMO_PASSWORD is set. Never an administrator. */
+export const DEMO_EMAILS = Object.freeze(['viewer@opsrelay.local', 'engineer1@opsrelay.local']);
+
 export const ENVIRONMENTS = Object.freeze(['DEVELOPMENT', 'STAGING', 'PRODUCTION']);
 /** Ordered from most to least urgent. Sorting by severity relies on this order. */
 export const SEVERITIES = Object.freeze(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']);

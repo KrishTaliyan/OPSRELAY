@@ -1,7 +1,8 @@
 import { OPERATOR_ROLES, ROLES } from '../config/constants.js';
+import { env } from '../config/env.js';
 import { Incident } from '../models/Incident.js';
 import { User } from '../models/User.js';
-import { conflict, invalidReference, notFound } from '../utils/errors.js';
+import { conflict, forbidden, invalidReference, notFound } from '../utils/errors.js';
 import { toSearchRegex } from '../utils/http.js';
 import { logger } from '../utils/logger.js';
 import { presentUser } from '../utils/present.js';
@@ -44,6 +45,14 @@ export async function getUser(id, viewer) {
 export async function createUser({ name, email, password, role }) {
   const user = await User.create({ name, email, role, passwordHash: await hashPassword(password) });
   return presentUser(user);
+}
+
+/** Creates an account for a visitor. Always a viewer: only an administrator can give someone more. */
+export async function signUp({ name, email, password }) {
+  if (!env.ALLOW_SIGNUP) {
+    throw forbidden('Sign-up is switched off. Ask an administrator for an account.', 'SIGNUP_DISABLED');
+  }
+  return createUser({ name, email, password, role: ROLES.VIEWER });
 }
 
 export async function updateUser(id, changes, actor) {

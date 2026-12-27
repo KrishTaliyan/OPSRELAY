@@ -14,6 +14,8 @@ export default defineConfig({
       MONGODB_URI: 'mongodb://unused.invalid/test',
       JWT_SECRET: 'test-secret-that-is-long-enough-for-validation',
       LOGIN_RATE_LIMIT_MAX: '5',
+      ALLOW_SIGNUP: 'true',
+      DEMO_PASSWORD: 'demo-password',
     },
   },
 });

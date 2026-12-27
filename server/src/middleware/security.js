@@ -35,6 +35,17 @@ export const createPasswordLimiter = (limit = env.LOGIN_RATE_LIMIT_MAX) =>
       ),
   });
 
+/** Counts every attempt, so one visitor cannot fill the team with accounts. */
+export const createSignUpLimiter = () =>
+  rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 10,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (_req, _res, next) =>
+      next(new AppError(429, 'TOO_MANY_ATTEMPTS', 'Too many new accounts. Try again in an hour.')),
+  });
+
 export function requireDatabase(_req, _res, next) {
   if (isDatabaseReady()) return next();
   throw new AppError(
