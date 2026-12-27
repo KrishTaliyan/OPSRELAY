@@ -445,7 +445,56 @@ To try production mode locally, set `NODE_ENV=production` and a generated `JWT_S
 
 ## Code0 experience
 
-No Code0 activities have been recorded for this project yet, so none are claimed here.
+This project was developed with the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0). Code0 joined once the first version of OpsRelay was working, and was used for a bug fix, a full-stack feature, a security review and debugging. Each activity below links to its commit, and the task notes Code0 wrote are in [`.code0/tasks`](.code0/tasks).
+
+**How the work went.** Every task started with a written plan. Code0 read the existing code, proposed the approach, tests and risks, and changed nothing until the plan was approved. It then worked through the tasks and reported what it ran for each one.
+
+| # | Activity | Commit |
+| --- | --- | --- |
+| 1 | Fixing a wrong message, test first | [`10adb59`](https://github.com/KrishTaliyan/OPSRELAY/commit/10adb59) |
+| 2 | Building the CSV export API | [`537717a`](https://github.com/KrishTaliyan/OPSRELAY/commit/537717a) |
+| 3 | Building the Download CSV button in React | [`537717a`](https://github.com/KrishTaliyan/OPSRELAY/commit/537717a) |
+| 4 | Security review of the export | [`537717a`](https://github.com/KrishTaliyan/OPSRELAY/commit/537717a) |
+| 5 | Debugging a server error in search | [`90dbf8d`](https://github.com/KrishTaliyan/OPSRELAY/commit/90dbf8d) |
+
+### 1. Fixing a wrong message, test first
+
+- **Task:** when an administrator acknowledged a handoff for someone else, the app said "You now own this shift", which was wrong.
+- **How Code0 helped:** it wrote a test that failed on the old message, then made the message name the real new owner.
+- **Verified:** the new test failed before the fix and passed after it, together with the rest of the client tests.
+- **Outcome:** a small fix in [`handoffs/api.js`](client/src/features/handoffs/api.js), and a test that keeps the bug from coming back.
+
+### 2. Building the CSV export API
+
+- **Task:** export the incident list while respecting the current filters and each user's permissions.
+- **How Code0 helped:** it moved the MongoDB query into one function that the list and the export share, so they cannot disagree. It then added `GET /api/v1/incidents/export` with a limit of 5,000 rows. Its own test showed that the "too many incidents" error was being sent as a CSV file, and it fixed that.
+- **Verified:** server tests cover filters, sorting, all three roles and the size limit. On the live site, a filtered export returned only matching incidents, and a signed-out request got a 401.
+- **Outcome:** the export works for every role and contains no email addresses.
+
+### 3. Building the Download CSV button in React
+
+- **Task:** add the button to the incident list in the existing code style.
+- **How Code0 helped:** it added the button, its loading and disabled states, the error message and the file download, reusing the existing components.
+- **Verified:** client tests check that the button sends the current filters, works for a viewer, is disabled when nothing matches, and saves no file after an error.
+- **Outcome:** the button is in the header of the incident list.
+
+### 4. Security review of the export
+
+- **Task:** make sure a spreadsheet can never run an incident title as a formula.
+- **How Code0 helped:** its Security Reviewer agent checked the finished code and found a gap. A title such as `Split here;"=1+1;done` got past the first version of the protection.
+- **Verified:** that exact title was added to the server tests, which pass with the corrected code in [`csv.js`](server/src/utils/csv.js).
+- **Outcome:** the gap was closed before the feature was released.
+
+### 5. Debugging a server error in search
+
+- **Task:** the same review noticed that searching for a null character (`?search=%00`) caused a 500 error.
+- **How Code0 helped:** it fixed the shared validation, so the lists and global search are all covered, and added a test.
+- **Verified:** the full test suite and GitHub Actions passed. The live API answers with a 400 and "Search text cannot contain null characters."
+- **Outcome:** bad input now gets a clear message instead of a server error.
+
+### What worked well
+
+Approving a plan first kept each change small and easy to review. Asking for a failing test before a fix, and for a separate security review, caught two problems that would otherwise have been easy to miss.
 
 ## Limitations
 
