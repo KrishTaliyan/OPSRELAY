@@ -163,4 +163,12 @@ describe('search', () => {
     expect((await search(world.engineer, '.*')).people).toEqual([]);
     expect((await as(world.viewer).get('/search?q=a')).status).toBe(400);
   });
+
+  it('refuses null characters, which the database cannot search for', async () => {
+    for (const path of ['/incidents?search=%00', '/incidents/export?search=%00', '/search?q=zebra%00']) {
+      const response = await as(world.viewer).get(path);
+      expect(response.status).toBe(400);
+      expect(response.body.error.details[0].message).toBe('Search text cannot contain null characters.');
+    }
+  });
 });

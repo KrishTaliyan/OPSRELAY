@@ -28,7 +28,14 @@ export const pagination = {
   limit: z.coerce.number().int().min(1).max(100).default(20),
 };
 
-export const search = optionalFilter(z.string().trim().max(100));
+/** MongoDB refuses a pattern that contains a null character. */
+export const searchText = z
+  .string()
+  .trim()
+  .max(100)
+  .refine((value) => !value.includes('\0'), 'Search text cannot contain null characters.');
+
+export const search = optionalFilter(searchText);
 
 export const actionItemInput = {
   id: objectId.optional(),

@@ -387,7 +387,7 @@ npm test
 
 | Suite | Result | Covers |
 | --- | --- | --- |
-| Server | 150 tests in 11 files passed | Authentication, passwords, roles, incident lifecycle, CSV download, SLA boundaries, the full handoff workflow, the continuity check, takeover, simultaneous requests, rollback, similar incidents, search, insights, postmortems, dashboard and seeding |
+| Server | 151 tests in 11 files passed | Authentication, passwords, roles, incident lifecycle, CSV download, SLA boundaries, the full handoff workflow, the continuity check, takeover, simultaneous requests, rollback, similar incidents, search, insights, postmortems, dashboard and seeding |
 | Client | 40 tests in 6 files passed | Sign-in, password changes, protected routes, incident and handoff forms, CSV download, status display, acknowledgement, search, insights, and loading, empty and error states |
 
 These results are from Windows 11 with Node.js 22.17. GitHub Actions also runs the linter, the build and both suites on every push to `main` and every pull request. The server tests send real HTTP requests to the Express app, backed by an in-memory MongoDB replica set. They never read `.env` or touch your database. The client tests use a simulated API.

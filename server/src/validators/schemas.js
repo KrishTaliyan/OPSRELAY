@@ -20,6 +20,7 @@ import {
   pagination,
   requiredText,
   search,
+  searchText,
 } from './common.js';
 
 // Bodies use strictObject: unknown keys are rejected, never silently stored or ignored.
@@ -322,4 +323,4 @@ export const insightsQuery = z.object({
   timezone,
 });
 
-export const searchQuery = z.object({ q: z.string().trim().min(2, 'Type at least 2 characters.').max(100) });
+export const searchQuery = z.object({ q: searchText.min(2, 'Type at least 2 characters.') });
